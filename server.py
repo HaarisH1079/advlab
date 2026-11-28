@@ -5,6 +5,11 @@ Python backend (standard library only, no pip install needed).
 Run:   python server.py            (then open http://localhost:8000)
        python server.py 9000       (use another port)
 
+Hosting as a website (Render, Railway, a VPS, Docker...):
+       PORT=8000 HOST=0.0.0.0 python server.py --no-browser
+       DATA_DIR=/var/data          keep data.json, users.json and uploads on a persistent disk
+       If PORT is set by the host, the server listens on 0.0.0.0 automatically.
+
 - Serves the React frontend from ./static
 - Stores all inventory data in ./data/data.json (created from ./data/demo_data.json on first run)
 - Every rule (IDs, statuses, assignments, repairs, validation, reports, CSV export) lives here.
@@ -34,9 +39,9 @@ from urllib.parse import urlparse, parse_qs, unquote
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE, "static")
-DATA_DIR = os.path.join(BASE, "data")
+DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(BASE, "data")
 DATA_FILE = os.path.join(DATA_DIR, "data.json")
-DEMO_FILE = os.path.join(DATA_DIR, "demo_data.json")
+DEMO_FILE = os.path.join(BASE, "data", "demo_data.json")  # shipped with the code, read-only
 USERS_FILE = os.path.join(DATA_DIR, "users.json")
 UPLOAD_DIR = os.path.join(DATA_DIR, "uploads")
 UPLOAD_TYPES = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
@@ -1214,6 +1219,10 @@ MIME = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", 
 
 
 class Handler(BaseHTTPRequestHandler):
+    def secure_flag(self):
+        # behind an HTTPS host (Render, Railway, nginx...) mark the login cookie Secure
+        return "; Secure" if self.headers.get("X-Forwarded-Proto", "").lower() == "https" else ""
+
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.command, self.path))
 
@@ -1259,7 +1268,7 @@ class Handler(BaseHTTPRequestHandler):
                         token = secrets.token_urlsafe(32)
                         SESSIONS[token] = u["username"]
                         return self.send(200, {"ok": True, "user": public_user(u)}, extra={
-                            "Set-Cookie": "ad_session=%s; Path=/; HttpOnly; SameSite=Strict" % token})
+                            "Set-Cookie": "ad_session=%s; Path=/; HttpOnly; SameSite=Strict%s" % (token, self.secure_flag())})
                     token = self.cookie("ad_session")
                     if parts == ["logout"] and method == "POST":
                         SESSIONS.pop(token, None)
@@ -1321,14 +1330,16 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    port = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 8000
+    env_port = os.environ.get("PORT", "")
+    port = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else int(env_port) if env_port.isdigit() else 8000
+    host = os.environ.get("HOST") or ("0.0.0.0" if env_port else "127.0.0.1")
     with LOCK:
         save_db(load_db())  # create / upgrade data/data.json
         load_users()        # create data/users.json with the default admin / staff accounts
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = ThreadingHTTPServer((host, port), Handler)
     url = "http://localhost:%d" % port
     print("AssetDesk is running at " + url + "  (press Ctrl+C to stop)")
-    if "--no-browser" not in sys.argv:
+    if "--no-browser" not in sys.argv and not env_port:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     try:
         server.serve_forever()

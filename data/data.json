@@ -106,8 +106,8 @@
       "brand": "Dell",
       "model": "P2422H",
       "serial": "DL-MN-88231",
-      "location": "Inventory",
-      "status": "Available",
+      "location": "LAB 2",
+      "status": "Live",
       "employee": "",
       "dept": "",
       "purchaseDate": "2025-03-12",
@@ -351,8 +351,8 @@
       "id": "AST-1013",
       "purchaseCost": 12345,
       "invoiceFile": null,
-      "location": "Inventory",
-      "status": "Available",
+      "location": "LAB 2",
+      "status": "Live",
       "condition": "Working",
       "employee": "",
       "dept": "",
@@ -384,13 +384,17 @@
       "id": "SYS-003",
       "lab": "LAB 2",
       "name": "Sys 1",
-      "assetIds": []
+      "assetIds": [
+        "AST-1013"
+      ]
     },
     {
       "id": "SYS-004",
       "lab": "LAB 2",
       "name": "Sys 2",
-      "assetIds": []
+      "assetIds": [
+        "AST-1001"
+      ]
     },
     {
       "id": "SYS-005",
@@ -470,6 +474,18 @@
       "id": "MNT-002",
       "by": "Administrator",
       "resolvedBy": "Administrator"
+    },
+    {
+      "assetId": "AST-1008",
+      "issue": "ram",
+      "date": "2026-11-28",
+      "vendor": "",
+      "cost": 1200,
+      "status": "Resolved",
+      "resolution": "",
+      "id": "MNT-003",
+      "by": "Staff",
+      "resolvedBy": "Staff"
     }
   ],
   "movements": [
@@ -877,6 +893,24 @@
       "to": "LAB 1 · Sys 2",
       "notes": "Moved with the basket",
       "by": "Administrator"
+    },
+    {
+      "date": "2026-11-28",
+      "assetId": "AST-1013",
+      "action": "Transfer location",
+      "from": "Inventory",
+      "to": "LAB 2 · Sys 1",
+      "notes": "Moved with the basket",
+      "by": "Staff"
+    },
+    {
+      "date": "2026-11-28",
+      "assetId": "AST-1001",
+      "action": "Transfer location",
+      "from": "Inventory",
+      "to": "LAB 2 · Sys 2",
+      "notes": "Moved with the basket",
+      "by": "Staff"
     }
   ],
   "requests": [
