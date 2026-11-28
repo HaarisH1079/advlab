@@ -1,0 +1,11 @@
+# AssetDesk — Python requirements
+#
+# Python 3.8 or newer is required (tested on Python 3.13).
+#
+# The backend (server.py) uses ONLY the Python standard library
+# (http.server, json, csv, hashlib, hmac, secrets, base64, threading ...),
+# so there is nothing to install with pip. `pip install -r requirements.txt`
+# runs fine and installs nothing.
+#
+# Frontend libraries are loaded by the browser from cdnjs.cloudflare.com (internet needed):
+#   react 18.3.1, react-dom 18.3.1, @babel/standalone 7.24.7
