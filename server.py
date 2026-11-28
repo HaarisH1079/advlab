@@ -32,6 +32,7 @@ import re
 import shutil
 import sys
 import threading
+import traceback
 import webbrowser
 from datetime import date
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -1307,6 +1308,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(e.code, {"ok": False, "error": e.message})
             except (ValueError, KeyError, TypeError) as e:
                 return self.send(400, {"ok": False, "error": "Bad request: %s" % e})
+            except OSError as e:
+                traceback.print_exc()
+                return self.send(500, {"ok": False, "error": "The server could not save to its data folder (%s). "
+                                       "The host must allow writing to DATA_DIR (%s) on a persistent disk." % (e.strerror or e, DATA_DIR)})
+            except Exception as e:  # never drop the connection without telling the user why
+                traceback.print_exc()
+                return self.send(500, {"ok": False, "error": "Server error: %s: %s" % (type(e).__name__, e)})
         if method != "GET":
             return self.send(405, {"error": "Method not allowed"})
         rel = "index.html" if path in ("/", "") else unquote(path.lstrip("/"))
