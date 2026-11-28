@@ -1,0 +1,6 @@
+data/users.json
+data/secret.key
+data/uploads/
+*.tmp
+__pycache__/
+.vercel

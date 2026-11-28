@@ -35,7 +35,8 @@
     "Laptop Battery",
     "Adapter / Charger",
     "CMOS Battery",
-    "Processor Cooler"
+    "Processor Cooler",
+    "Memory Card"
   ],
   "catTypes": {
     "Laptop": "Asset",
@@ -73,29 +74,40 @@
     "Laptop Battery": "Component",
     "Adapter / Charger": "Component",
     "CMOS Battery": "Component",
-    "Processor Cooler": "Component"
+    "Processor Cooler": "Component",
+    "Memory Card": "Component"
   },
   "locations": [
-    "Inventory"
+    "Head Office",
+    "Admin Office",
+    "Accounts Department",
+    "IT Room",
+    "Store Room"
   ],
   "labs": [
-    "LAB 1",
-    "LAB 2",
-    "LAB 3",
-    "LAB 4",
-    "ADMIN OFFICE",
-    "EXAM ROOM",
-    "LAB 5",
-    "PREM CABIN",
-    "SIDDHARTH CABIN",
-    "RANJIT ROOM"
+    "Computer Lab 1",
+    "Computer Lab 2",
+    "Physics Lab",
+    "Chemistry Lab"
   ],
   "people": [
     {
-      "id": "1222",
-      "name": "emp100",
-      "dept": "we",
-      "location": "LAB 1"
+      "id": "EMP001",
+      "name": "Arun Kumar",
+      "dept": "IT",
+      "location": "Head Office"
+    },
+    {
+      "id": "EMP002",
+      "name": "Priya S",
+      "dept": "Accounts",
+      "location": "Head Office"
+    },
+    {
+      "id": "EMP003",
+      "name": "Rahul M",
+      "dept": "Administration",
+      "location": "Admin Office"
     }
   ],
   "assets": [
@@ -106,18 +118,16 @@
       "brand": "Dell",
       "model": "P2422H",
       "serial": "DL-MN-88231",
-      "location": "LAB 2",
-      "status": "Live",
-      "employee": "",
-      "dept": "",
+      "location": "Head Office",
+      "status": "Assigned",
+      "employee": "Arun Kumar",
+      "dept": "IT",
       "purchaseDate": "2025-03-12",
       "purchaseCost": 14500,
       "vendor": "Dell India",
       "invoice": "INV-25031",
       "warranty": "2028-03-12",
-      "notes": "Primary workstation monitor",
-      "condition": "Working",
-      "assignedDate": ""
+      "notes": "Primary workstation monitor"
     },
     {
       "id": "AST-1002",
@@ -126,7 +136,7 @@
       "brand": "Logitech",
       "model": "M185",
       "serial": "LG-MS-19082",
-      "location": "Inventory",
+      "location": "Head Office",
       "status": "Available",
       "employee": "",
       "dept": "",
@@ -135,8 +145,7 @@
       "vendor": "Tech Supplies",
       "invoice": "TS-1042",
       "warranty": "2027-01-08",
-      "notes": "",
-      "condition": "Working"
+      "notes": ""
     },
     {
       "id": "AST-1003",
@@ -145,18 +154,16 @@
       "brand": "HP",
       "model": "K1500",
       "serial": "HP-KB-55621",
-      "location": "LAB 3",
-      "status": "Live",
-      "employee": "",
-      "dept": "",
+      "location": "Accounts Department",
+      "status": "Assigned",
+      "employee": "Priya S",
+      "dept": "Accounts",
       "purchaseDate": "2025-11-20",
       "purchaseCost": 850,
       "vendor": "HP Store",
       "invoice": "HP-8922",
       "warranty": "2026-11-20",
-      "notes": "",
-      "condition": "Working",
-      "assignedDate": ""
+      "notes": ""
     },
     {
       "id": "AST-1004",
@@ -165,18 +172,17 @@
       "brand": "Lenovo",
       "model": "M70s",
       "serial": "LN-CPU-77209",
-      "location": "LAB 1",
-      "status": "Assigned",
-      "condition": "Working",
-      "employee": "emp100",
-      "dept": "we",
+      "location": "IT Room",
+      "status": "Repair",
+      "condition": "Not Working",
+      "employee": "",
+      "dept": "",
       "purchaseDate": "2024-08-14",
       "purchaseCost": 42000,
       "vendor": "Lenovo",
       "invoice": "LN-2001",
       "warranty": "2027-08-14",
-      "notes": "Power supply issue",
-      "assignedDate": "2026-11-26"
+      "notes": "Power supply issue"
     },
     {
       "id": "AST-1005",
@@ -185,8 +191,8 @@
       "brand": "HP",
       "model": "M404dn",
       "serial": "HP-PR-32011",
-      "location": "LAB 3",
-      "status": "Live",
+      "location": "Admin Office",
+      "status": "Available",
       "employee": "",
       "dept": "",
       "purchaseDate": "2025-06-02",
@@ -194,8 +200,7 @@
       "vendor": "Office World",
       "invoice": "OW-661",
       "warranty": "2027-06-02",
-      "notes": "",
-      "condition": "Working"
+      "notes": ""
     },
     {
       "id": "AST-1006",
@@ -204,18 +209,16 @@
       "brand": "APC",
       "model": "BX1100C",
       "serial": "AP-UPS-11009",
-      "location": "LAB 1",
-      "status": "Live",
-      "employee": "",
-      "dept": "",
+      "location": "Head Office",
+      "status": "Assigned",
+      "employee": "Rahul M",
+      "dept": "Administration",
       "purchaseDate": "2025-09-15",
       "purchaseCost": 5900,
       "vendor": "Power Hub",
       "invoice": "PH-910",
       "warranty": "2027-09-15",
-      "notes": "",
-      "condition": "Working",
-      "assignedDate": ""
+      "notes": ""
     },
     {
       "id": "AST-1007",
@@ -224,7 +227,7 @@
       "brand": "Dell",
       "model": "E2223HN",
       "serial": "DL-MN-90111",
-      "location": "Inventory",
+      "location": "Computer Lab 1",
       "status": "Available",
       "employee": "",
       "dept": "",
@@ -233,8 +236,7 @@
       "vendor": "Dell India",
       "invoice": "INV-25107",
       "warranty": "2028-07-10",
-      "notes": "Sys 1",
-      "condition": "Working"
+      "notes": "Sys 1"
     },
     {
       "id": "AST-1008",
@@ -243,8 +245,8 @@
       "brand": "Lenovo",
       "model": "M70t",
       "serial": "LN-CPU-80412",
-      "location": "LAB 2",
-      "status": "Live",
+      "location": "Computer Lab 1",
+      "status": "Available",
       "employee": "",
       "dept": "",
       "purchaseDate": "2025-07-10",
@@ -252,8 +254,7 @@
       "vendor": "Lenovo",
       "invoice": "LN-2107",
       "warranty": "2028-07-10",
-      "notes": "Sys 1",
-      "condition": "Working"
+      "notes": "Sys 1"
     },
     {
       "id": "AST-1009",
@@ -262,8 +263,8 @@
       "brand": "Logitech",
       "model": "K120",
       "serial": "LG-KB-40233",
-      "location": "LAB 1",
-      "status": "Live",
+      "location": "Computer Lab 1",
+      "status": "Available",
       "employee": "",
       "dept": "",
       "purchaseDate": "2025-07-10",
@@ -271,8 +272,7 @@
       "vendor": "Tech Supplies",
       "invoice": "TS-0988",
       "warranty": "2027-07-10",
-      "notes": "Sys 1",
-      "condition": "Working"
+      "notes": "Sys 1"
     },
     {
       "id": "AST-1010",
@@ -281,152 +281,29 @@
       "brand": "Logitech",
       "model": "B100",
       "serial": "LG-MS-40512",
-      "location": "LAB 1",
-      "status": "Assigned",
-      "employee": "emp100",
-      "dept": "we",
+      "location": "Computer Lab 1",
+      "status": "Available",
+      "employee": "",
+      "dept": "",
       "purchaseDate": "2025-07-10",
       "purchaseCost": 450,
       "vendor": "Tech Supplies",
       "invoice": "TS-0988",
       "warranty": "2026-12-15",
-      "notes": "Sys 1",
-      "condition": "Working",
-      "assignedDate": "2026-11-28"
-    },
-    {
-      "name": "dell",
-      "category": "Laptop",
-      "brand": "dell",
-      "model": "",
-      "serial": "",
-      "purchaseDate": "2026-11-12",
-      "vendor": "",
-      "invoice": "",
-      "warranty": "2028-11-12",
-      "notes": "",
-      "id": "AST-1011",
-      "purchaseCost": 11976,
-      "location": "LAB 1",
-      "status": "Assigned",
-      "condition": "Working",
-      "employee": "emp100",
-      "dept": "we",
-      "assignedDate": "2026-11-26"
-    },
-    {
-      "name": "aws",
-      "category": "Server",
-      "brand": "amazon",
-      "model": "121",
-      "serial": "12332",
-      "purchaseDate": "2026-12-07",
-      "vendor": "amazom",
-      "invoice": "121",
-      "warranty": "2031-12-07",
-      "notes": "",
-      "id": "AST-1012",
-      "purchaseCost": 1111111109,
-      "invoiceFile": null,
-      "location": "LAB 1",
-      "status": "Live",
-      "condition": "Working",
-      "employee": "",
-      "dept": "",
-      "assignedDate": "",
-      "addedBy": "Staff",
-      "addedOn": "2026-11-26"
-    },
-    {
-      "name": "asw",
-      "category": "Smart TV",
-      "brand": "asw",
-      "model": "aaa",
-      "serial": "a123",
-      "purchaseDate": "2026-11-13",
-      "vendor": "1aac",
-      "invoice": "121",
-      "warranty": "2030-11-27",
-      "notes": "",
-      "id": "AST-1013",
-      "purchaseCost": 12345,
-      "invoiceFile": null,
-      "location": "LAB 2",
-      "status": "Live",
-      "condition": "Working",
-      "employee": "",
-      "dept": "",
-      "assignedDate": "",
-      "addedBy": "Staff",
-      "addedOn": "2026-11-26",
-      "approvedBy": "Administrator"
+      "notes": "Sys 1"
     }
   ],
   "systems": [
     {
       "id": "SYS-001",
-      "lab": "LAB 1",
+      "lab": "Computer Lab 1",
       "name": "Sys 1",
       "assetIds": [
-        "AST-1009"
+        "AST-1007",
+        "AST-1008",
+        "AST-1009",
+        "AST-1010"
       ]
-    },
-    {
-      "id": "SYS-002",
-      "lab": "LAB 1",
-      "name": "Sys 2",
-      "assetIds": [
-        "AST-1006",
-        "AST-1012"
-      ]
-    },
-    {
-      "id": "SYS-003",
-      "lab": "LAB 2",
-      "name": "Sys 1",
-      "assetIds": [
-        "AST-1013"
-      ]
-    },
-    {
-      "id": "SYS-004",
-      "lab": "LAB 2",
-      "name": "Sys 2",
-      "assetIds": [
-        "AST-1001"
-      ]
-    },
-    {
-      "id": "SYS-005",
-      "lab": "LAB 2",
-      "name": "Sys 3",
-      "assetIds": []
-    },
-    {
-      "id": "SYS-006",
-      "lab": "LAB 2",
-      "name": "Sys 4",
-      "assetIds": [
-        "AST-1008"
-      ]
-    },
-    {
-      "id": "SYS-007",
-      "lab": "LAB 3",
-      "name": "Sys 1",
-      "assetIds": []
-    },
-    {
-      "id": "SYS-008",
-      "lab": "LAB 3",
-      "name": "Sys 2",
-      "assetIds": []
-    },
-    {
-      "id": "SYS-009",
-      "lab": "LAB 3",
-      "name": "Sys 3",
-      "assetIds": []
     }
   ],
   "transactions": [
@@ -437,8 +314,7 @@
       "quantity": 5,
       "reference": "PO-2026-118",
       "vendor": "Tech Supplies",
-      "notes": "New stock received",
-      "by": ""
+      "notes": "New stock received"
     },
     {
       "date": "2026-11-16",
@@ -447,8 +323,7 @@
       "quantity": 1,
       "reference": "RET-024",
       "vendor": "Internal",
-      "notes": "Returned by employee",
-      "by": ""
+      "notes": "Returned by employee"
     }
   ],
   "maintenance": [
@@ -459,33 +334,8 @@
       "date": "2026-11-18",
       "vendor": "Lenovo Service Centre",
       "cost": 0,
-      "status": "Resolved",
-      "resolution": "",
-      "by": ""
-    },
-    {
-      "assetId": "AST-1007",
-      "issue": "ram fault",
-      "date": "2026-11-28",
-      "vendor": "",
-      "cost": 0,
-      "status": "Resolved",
-      "resolution": "",
-      "id": "MNT-002",
-      "by": "Administrator",
-      "resolvedBy": "Administrator"
-    },
-    {
-      "assetId": "AST-1008",
-      "issue": "ram",
-      "date": "2026-11-28",
-      "vendor": "",
-      "cost": 1200,
-      "status": "Resolved",
-      "resolution": "",
-      "id": "MNT-003",
-      "by": "Staff",
-      "resolvedBy": "Staff"
+      "status": "Open",
+      "resolution": ""
     }
   ],
   "movements": [
@@ -495,8 +345,7 @@
       "action": "Added to register",
       "from": "—",
       "to": "Computer Lab 1",
-      "notes": "Lab setup",
-      "by": ""
+      "notes": "Lab setup"
     },
     {
       "date": "2026-11-18",
@@ -504,446 +353,7 @@
       "action": "Assigned",
       "from": "Store Room",
       "to": "Arun Kumar · IT · Head Office",
-      "notes": "Initial allocation",
-      "by": ""
-    },
-    {
-      "date": "2026-11-21",
-      "assetId": "AST-1011",
-      "action": "Added to register",
-      "from": "—",
-      "to": "Inventory",
-      "notes": "",
-      "by": ""
-    },
-    {
-      "date": "2026-11-21",
-      "assetId": "AST-1011",
-      "action": "Transfer location",
-      "from": "Inventory",
-      "to": "Computer Lab 1",
-      "notes": "",
-      "by": ""
-    },
-    {
-      "date": "2026-11-22",
-      "assetId": "AST-1001",
-      "action": "Assign to employee",
-      "from": "Inventory",
-      "to": "emp100 · we · LAB 1",
-      "notes": "Moved with the basket",
-      "by": ""
-    },
-    {
-      "date": "2026-11-22",
-      "assetId": "AST-1004",
-      "action": "Transfer location",
-      "from": "Inventory",
-      "to": "LAB 2",
-      "notes": "Moved with the basket",
-      "by": ""
-    },
-    {
-      "date": "2026-11-25",
-      "assetId": "AST-1001",
-      "action": "Return to store",
-      "from": "emp100 · LAB 1",
-      "to": "Store · Inventory",
-      "notes": "Moved with the basket",
-      "by": ""
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1010",
-      "action": "Transfer location",
-      "from": "Inventory",
-      "to": "LAB 1",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1008",
-      "action": "Transfer location",
-      "from": "Inventory",
-      "to": "LAB 1",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1009",
-      "action": "Transfer location",
-      "from": "Inventory",
-      "to": "LAB 2",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1012",
-      "action": "Added to register",
-      "from": "—",
-      "to": "Inventory",
-      "notes": "",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1013",
-      "action": "Added to register",
-      "from": "—",
-      "to": "Inventory",
-      "notes": "Requested by Staff (REQ-001), approved by Administrator",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1004",
-      "action": "Assign to employee",
-      "from": "LAB 2",
-      "to": "emp100 · we · LAB 1",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1011",
-      "action": "Assign to employee",
-      "from": "Inventory",
-      "to": "emp100 · we · LAB 1",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1004",
-      "action": "Return to store",
-      "from": "emp100 · LAB 1",
-      "to": "Store · Inventory",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1004",
-      "action": "Assign to employee",
-      "from": "Inventory",
-      "to": "emp100 · we · LAB 1",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1008",
-      "action": "Transfer location",
-      "from": "LAB 1",
-      "to": "LAB 2",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1010",
-      "action": "Transfer location",
-      "from": "LAB 1",
-      "to": "LAB 2",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1009",
-      "action": "Transfer location",
-      "from": "LAB 2",
-      "to": "LAB 1",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1008",
-      "action": "Transfer location",
-      "from": "LAB 2",
-      "to": "LAB 1",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1010",
-      "action": "Transfer location",
-      "from": "LAB 2",
-      "to": "LAB 1",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1009",
-      "action": "Transfer location",
-      "from": "LAB 1",
-      "to": "LAB 2",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1012",
-      "action": "Transfer location",
-      "from": "Inventory",
-      "to": "LAB 2",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1006",
-      "action": "Transfer location",
-      "from": "Inventory",
-      "to": "LAB 2",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1010",
-      "action": "Transfer location",
-      "from": "LAB 1",
-      "to": "LAB 2",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1009",
-      "action": "Transfer location",
-      "from": "LAB 2",
-      "to": "LAB 1",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1006",
-      "action": "Transfer location",
-      "from": "LAB 2",
-      "to": "LAB 1",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1010",
-      "action": "Transfer location",
-      "from": "LAB 2",
-      "to": "LAB 1",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1012",
-      "action": "Transfer location",
-      "from": "LAB 2",
-      "to": "LAB 1",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1006",
-      "action": "Transfer location",
-      "from": "LAB 1",
-      "to": "LAB 2",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1009",
-      "action": "Transfer location",
-      "from": "LAB 1",
-      "to": "LAB 2",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1008",
-      "action": "Transfer location",
-      "from": "LAB 1",
-      "to": "LAB 2",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-26",
-      "assetId": "AST-1012",
-      "action": "Transfer location",
-      "from": "LAB 1",
-      "to": "LAB 2",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-28",
-      "assetId": "AST-1005",
-      "action": "Transfer location",
-      "from": "Inventory",
-      "to": "LAB 1",
-      "notes": "Moved with the basket",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-11-28",
-      "assetId": "AST-1003",
-      "action": "Transfer location",
-      "from": "Inventory",
-      "to": "LAB 1",
-      "notes": "Moved with the basket",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-11-28",
-      "assetId": "AST-1003",
-      "action": "Transfer location",
-      "from": "LAB 1",
-      "to": "LAB 3",
-      "notes": "Moved with the basket",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-11-28",
-      "assetId": "AST-1005",
-      "action": "Transfer location",
-      "from": "LAB 1",
-      "to": "LAB 3",
-      "notes": "Moved with the basket",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-11-28",
-      "assetId": "AST-1010",
-      "action": "Assign to employee",
-      "from": "LAB 1",
-      "to": "emp100 · we · LAB 1",
-      "notes": "Moved with the basket",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-11-28",
-      "assetId": "AST-1006",
-      "action": "Shift system",
-      "from": "LAB 2",
-      "to": "LAB 2 · Sys 3",
-      "notes": "Moved with the basket",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-11-28",
-      "assetId": "AST-1008",
-      "action": "Shift system",
-      "from": "LAB 2",
-      "to": "LAB 2 · Sys 4",
-      "notes": "Moved with the basket",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-11-28",
-      "assetId": "AST-1009",
-      "action": "Shift system",
-      "from": "LAB 2",
-      "to": "LAB 2 · Sys 1",
-      "notes": "Moved with the basket",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-11-28",
-      "assetId": "AST-1012",
-      "action": "Shift system",
-      "from": "LAB 2",
-      "to": "LAB 2 · Sys 2",
-      "notes": "Moved with the basket",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-11-28",
-      "assetId": "AST-1009",
-      "action": "Transfer location",
-      "from": "LAB 2",
-      "to": "LAB 1 · Sys 1",
-      "notes": "Moved with the basket",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-11-28",
-      "assetId": "AST-1006",
-      "action": "Transfer location",
-      "from": "LAB 2",
-      "to": "LAB 1 · Sys 2",
-      "notes": "Moved with the basket",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-11-28",
-      "assetId": "AST-1012",
-      "action": "Transfer location",
-      "from": "LAB 2",
-      "to": "LAB 1 · Sys 2",
-      "notes": "Moved with the basket",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-11-28",
-      "assetId": "AST-1013",
-      "action": "Transfer location",
-      "from": "Inventory",
-      "to": "LAB 2 · Sys 1",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    },
-    {
-      "date": "2026-11-28",
-      "assetId": "AST-1001",
-      "action": "Transfer location",
-      "from": "Inventory",
-      "to": "LAB 2 · Sys 2",
-      "notes": "Moved with the basket",
-      "by": "Staff"
-    }
-  ],
-  "requests": [
-    {
-      "id": "REQ-001",
-      "kind": "single",
-      "payload": {
-        "category": "Smart TV",
-        "name": "asw",
-        "brand": "asw",
-        "model": "aaa",
-        "serial": "a123",
-        "purchaseDate": "2026-11-13",
-        "purchaseCost": "12345",
-        "vendor": "1aac",
-        "invoice": "121",
-        "warranty": "2030-11-27",
-        "location": "Inventory",
-        "status": "Available",
-        "condition": "Working",
-        "employee": "",
-        "quantity": 10,
-        "serials": "",
-        "invoiceFile": null,
-        "pcat": "ASSET"
-      },
-      "status": "Approved",
-      "requestedBy": "Staff",
-      "requestedOn": "2026-11-26",
-      "decidedBy": "Administrator",
-      "decidedOn": "2026-11-26",
-      "note": "",
-      "result": "AST-1013"
+      "notes": "Initial allocation"
     }
   ]
 }

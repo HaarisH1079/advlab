@@ -5,6 +5,11 @@ Python backend (standard library only, no pip install needed).
 Run:   python server.py            (then open http://localhost:8000)
        python server.py 9000       (use another port)
 
+Hosting on Vercel: the same file exposes a WSGI "app" (see api/index.py and vercel.json).
+       Vercel cannot keep files, so connect an Upstash Redis database (Vercel > Storage); when
+       KV_REST_API_URL / KV_REST_API_TOKEN (or UPSTASH_REDIS_REST_URL / _TOKEN) are set, data, logins
+       and invoice files are stored there instead of ./data. Set SECRET_KEY to any long random text.
+
 Hosting as a website (Render, Railway, a VPS, Docker...):
        PORT=8000 HOST=0.0.0.0 python server.py --no-browser
        DATA_DIR=/var/data          keep data.json, users.json and uploads on a persistent disk
@@ -32,7 +37,12 @@ import re
 import shutil
 import sys
 import threading
+import time
 import traceback
+import urllib.error
+import urllib.request
+from email.message import Message
+from http import HTTPStatus
 import webbrowser
 from datetime import date
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -47,7 +57,7 @@ USERS_FILE = os.path.join(DATA_DIR, "users.json")
 UPLOAD_DIR = os.path.join(DATA_DIR, "uploads")
 UPLOAD_TYPES = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
                 ".webp": "image/webp", ".gif": "image/gif"}
-MAX_UPLOAD = 10 * 1024 * 1024  # 10 MB per invoice file
+MAX_UPLOAD = 10 * 1024 * 1024  # 10 MB per invoice file (3 MB on Vercel, see below)
 MAX_BULK = 500
 DEFAULT_USERS = [("admin", "Administrator", "admin", "admin123"), ("staff", "Staff", "staff", "adv123")]
 
@@ -66,7 +76,109 @@ COMPONENT_CATS = ["Mouse", "Keyboard", "RAM", "SSD", "HDD", "CPU", "Motherboard"
 CAT_RENAMES = {"Desktop / CPU": "Desktop Computer", "UPS": "UPS (Power Backup)", "Networking": "Network Switch"}
 
 LOCK = threading.Lock()
-SESSIONS = {}          # session token -> username (cleared when the server restarts)
+SESSION_DAYS = 7
+
+# ----------------------------------------------------------------- storage backend
+# Files in DATA_DIR by default. With an Upstash Redis (REST) database configured, everything goes there,
+# which is what Vercel needs (its functions cannot keep files).
+KV_URL = (os.environ.get("KV_REST_API_URL") or os.environ.get("UPSTASH_REDIS_REST_URL") or "").rstrip("/")
+KV_TOKEN = os.environ.get("KV_REST_API_TOKEN") or os.environ.get("UPSTASH_REDIS_REST_TOKEN") or ""
+USE_KV = bool(KV_URL and KV_TOKEN)
+KV_PREFIX = os.environ.get("KV_PREFIX") or "assetdesk:"
+ON_VERCEL = bool(os.environ.get("VERCEL"))
+if USE_KV or ON_VERCEL:
+    MAX_UPLOAD = 3 * 1024 * 1024  # Vercel accepts request bodies up to 4.5 MB (the file is sent base64-encoded)
+STORE_FILES = {"data": "data.json", "users": "users.json", "secret": "secret.key"}
+
+
+def kv(*cmd):
+    req = urllib.request.Request(KV_URL, data=json.dumps([str(c) for c in cmd]).encode("utf-8"), method="POST",
+                                 headers={"Authorization": "Bearer " + KV_TOKEN, "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=25) as res:
+            out = json.loads(res.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        raise OSError("database error %s: %s" % (e.code, e.read()[:200].decode("utf-8", "replace")))
+    except urllib.error.URLError as e:
+        raise OSError("cannot reach the database: %s" % e.reason)
+    if isinstance(out, dict) and out.get("error"):
+        raise OSError("database error: %s" % out["error"])
+    return out.get("result") if isinstance(out, dict) else None
+
+
+def store_get(name):
+    """Read a stored text document ("data", "users", "secret"); None if it does not exist yet."""
+    if USE_KV:
+        return kv("GET", KV_PREFIX + name)
+    path = os.path.join(DATA_DIR, STORE_FILES[name])
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def store_put(name, text):
+    if USE_KV:
+        kv("SET", KV_PREFIX + name, text)
+        return
+    os.makedirs(DATA_DIR, exist_ok=True)
+    path = os.path.join(DATA_DIR, STORE_FILES[name])
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def upload_put(fid, raw):
+    if USE_KV:
+        kv("SET", KV_PREFIX + "upload:" + fid, base64.b64encode(raw).decode("ascii"))
+        return
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    with open(os.path.join(UPLOAD_DIR, fid), "wb") as f:
+        f.write(raw)
+
+
+def upload_get(fid):
+    if USE_KV:
+        v = kv("GET", KV_PREFIX + "upload:" + fid)
+        return base64.b64decode(v) if v else None
+    path = os.path.join(UPLOAD_DIR, fid)
+    if not os.path.isfile(path):
+        return None
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def upload_exists(fid):
+    if USE_KV:
+        return bool(kv("EXISTS", KV_PREFIX + "upload:" + fid))
+    return os.path.isfile(os.path.join(UPLOAD_DIR, fid))
+
+
+class write_lock:
+    """One change at a time. Threads share LOCK; separate Vercel instances share a short lock in the database."""
+    def __init__(self, shared):
+        self.shared = shared and USE_KV
+        self.token = secrets.token_hex(8)
+
+    def __enter__(self):
+        LOCK.acquire()
+        if self.shared:
+            for _ in range(100):
+                if kv("SET", KV_PREFIX + "lock", self.token, "NX", "PX", "15000"):
+                    return self
+                time.sleep(0.1)
+            LOCK.release()
+            raise ApiError("The server is busy, please try again", 503)
+        return self
+
+    def __exit__(self, *exc):
+        try:
+            if self.shared and kv("GET", KV_PREFIX + "lock") == self.token:
+                kv("DEL", KV_PREFIX + "lock")
+        finally:
+            LOCK.release()
+        return False
 ACTOR = {"name": "", "role": ""}   # who is making the current change (set per request while LOCK is held)
 
 
@@ -90,22 +202,44 @@ def hash_pw(password, salt=None):
 
 
 def load_users():
-    if not os.path.exists(USERS_FILE):
+    text = store_get("users")
+    if text is None:
         users = []
         for u, name, role, pw in DEFAULT_USERS:
             salt, h = hash_pw(pw)
             users.append({"username": u, "name": name, "role": role, "salt": salt, "hash": h})
         save_users(users)
-    with open(USERS_FILE, encoding="utf-8") as f:
-        return json.load(f)
+        return users
+    return json.loads(text)
 
 
 def save_users(users):
-    os.makedirs(DATA_DIR, exist_ok=True)
-    tmp = USERS_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(users, f, indent=2)
-    os.replace(tmp, USERS_FILE)
+    store_put("users", json.dumps(users, indent=2))
+
+
+_SECRET = {}
+
+
+def secret_key():
+    """Signs login cookies. SECRET_KEY from the environment, else generated once and stored."""
+    if "k" not in _SECRET:
+        k = os.environ.get("SECRET_KEY") or store_get("secret")
+        if not k:
+            k = secrets.token_hex(32)
+            store_put("secret", k)
+        _SECRET["k"] = k
+    return _SECRET["k"].encode("utf-8")
+
+
+def token_sig(u, exp):
+    msg = "%s|%s|%s" % (u["username"], exp, u["hash"][:16])  # a password change ends old sessions
+    return hmac.new(secret_key(), msg.encode("utf-8"), hashlib.sha256).hexdigest()[:40]
+
+
+def make_token(u):
+    exp = str(int(time.time()) + SESSION_DAYS * 86400)
+    name = base64.urlsafe_b64encode(u["username"].encode("utf-8")).decode("ascii").rstrip("=")
+    return "%s.%s.%s" % (name, exp, token_sig(u, exp))
 
 
 def public_user(u):
@@ -121,8 +255,16 @@ def check_login(username, password):
 
 
 def user_for_token(token):
-    name = SESSIONS.get(token or "")
-    return next((u for u in load_users() if u["username"] == name), None) if name else None
+    """Login cookies are signed, so they work across restarts and across Vercel instances."""
+    try:
+        name, exp, sig = (token or "").split(".")
+        name = base64.urlsafe_b64decode(name + "=" * (-len(name) % 4)).decode("utf-8")
+        if int(exp) < time.time():
+            return None
+    except (ValueError, TypeError):
+        return None
+    u = next((x for x in load_users() if x["username"] == name), None)
+    return u if u and hmac.compare_digest(token_sig(u, exp), sig) else None
 
 
 def users_api(method, p, body, me):
@@ -166,10 +308,7 @@ def users_api(method, p, body, me):
         if u["role"] == "admin" and len(admins) == 1:
             raise ApiError("Keep at least one admin")
         users = [x for x in users if x is not u]
-        save_users(users)
-        for t, name in list(SESSIONS.items()):
-            if name == u["username"]:
-                del SESSIONS[t]
+        save_users(users)  # their login cookie stops working: the user no longer exists
         return {"ok": True, "message": "User deleted", "users": [public_user(x) for x in users]}
     raise ApiError("Not found", 404)
 
@@ -192,27 +331,24 @@ def save_upload(body):
     if not raw:
         raise ApiError("The file is empty")
     if len(raw) > MAX_UPLOAD:
-        raise ApiError("File is larger than 10 MB")
-    os.makedirs(UPLOAD_DIR, exist_ok=True)
+        raise ApiError("File is larger than %d MB" % (MAX_UPLOAD // (1024 * 1024)))
     fid = secrets.token_hex(12) + ext
-    with open(os.path.join(UPLOAD_DIR, fid), "wb") as f:
-        f.write(raw)
+    upload_put(fid, raw)
     return {"ok": True, "file": {"id": fid, "name": name}}
 
 
-def upload_path(fid):
+def upload_file(fid):
     if not re.match(r"^[0-9a-f]{24}\.[a-z]+$", fid or ""):
         raise ApiError("File not found", 404)
-    path = os.path.join(UPLOAD_DIR, fid)
-    if not os.path.isfile(path):
+    raw = upload_get(fid)
+    if raw is None:
         raise ApiError("File not found", 404)
-    return path
+    return raw
 
 
 def clean_file(v):
     """Keep only a valid {id, name} reference to an uploaded invoice file."""
-    if isinstance(v, dict) and re.match(r"^[0-9a-f]{24}\.[a-z]+$", s(v.get("id"))) and \
-            os.path.isfile(os.path.join(UPLOAD_DIR, s(v.get("id")))):
+    if isinstance(v, dict) and re.match(r"^[0-9a-f]{24}\.[a-z]+$", s(v.get("id"))) and upload_exists(s(v.get("id"))):
         return {"id": s(v.get("id")), "name": s(v.get("name")) or "invoice"}
     return None
 
@@ -224,21 +360,19 @@ def today():
 
 
 def load_db():
-    if not os.path.exists(DATA_FILE):
-        os.makedirs(DATA_DIR, exist_ok=True)
-        shutil.copyfile(DEMO_FILE, DATA_FILE)
-    with open(DATA_FILE, encoding="utf-8") as f:
-        db = json.load(f)
+    text = store_get("data")
+    if text is None:  # first run: start from the demo data
+        with open(DEMO_FILE, encoding="utf-8") as f:
+            text = f.read()
+        store_put("data", text)
+    db = json.loads(text)
     migrate(db)
     return db
 
 
 def save_db(db):
     migrate(db)
-    tmp = DATA_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(db, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, DATA_FILE)
+    store_put("data", json.dumps(db, indent=2 if not USE_KV else None, ensure_ascii=False))
 
 
 # ----------------------------------------------------------------- data rules
@@ -879,7 +1013,7 @@ def stats(db):
 
 
 def state(db):
-    return {"db": db, "stats": stats(db), "logs": log_entries(db), "store": STORE, "today": today(),
+    return {"db": db, "stats": stats(db), "logs": log_entries(db), "store": STORE, "today": today(), "maxUpload": MAX_UPLOAD,
             "nextIds": {"ASSET": next_product_id(db, "ASSET"), "COMPONENT": next_product_id(db, "COMPONENT")}}
 
 
@@ -1260,19 +1394,17 @@ class Handler(BaseHTTPRequestHandler):
                     raise ApiError("Request too large", 413)
                 if length:
                     body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
-                with LOCK:
+                with write_lock(method != "GET"):
                     # ---- login / logout (no session needed)
                     if parts == ["login"] and method == "POST":
                         u = check_login(body.get("username"), body.get("password"))
                         if not u:
                             raise ApiError("Wrong username or password", 401)
-                        token = secrets.token_urlsafe(32)
-                        SESSIONS[token] = u["username"]
+                        token = make_token(u)
                         return self.send(200, {"ok": True, "user": public_user(u)}, extra={
                             "Set-Cookie": "ad_session=%s; Path=/; HttpOnly; SameSite=Strict%s" % (token, self.secure_flag())})
                     token = self.cookie("ad_session")
                     if parts == ["logout"] and method == "POST":
-                        SESSIONS.pop(token, None)
                         return self.send(200, {"ok": True}, extra={"Set-Cookie": "ad_session=; Path=/; Max-Age=0; SameSite=Strict"})
                     me = user_for_token(token)
                     if not me:
@@ -1289,10 +1421,9 @@ class Handler(BaseHTTPRequestHandler):
                     if parts == ["uploads"] and method == "POST":
                         return self.send(200, save_upload(body))
                     if method == "GET" and parts[0] == "uploads" and len(parts) == 2:
-                        path_ = upload_path(parts[1])
-                        with open(path_, "rb") as f:
-                            return self.send(200, f.read(), UPLOAD_TYPES.get(os.path.splitext(path_)[1], "application/octet-stream"),
-                                             {"Content-Disposition": "inline"})
+                        raw = upload_file(parts[1])
+                        return self.send(200, raw, UPLOAD_TYPES.get(os.path.splitext(parts[1])[1], "application/octet-stream"),
+                                         {"Content-Disposition": "inline"})
                     if method == "GET" and parts[0] == "export" and len(parts) == 2:
                         name, text = export_csv(load_db(), parts[1].replace(".csv", ""), qs)
                         return self.send(200, text, "text/csv; charset=utf-8",
@@ -1310,8 +1441,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, {"ok": False, "error": "Bad request: %s" % e})
             except OSError as e:
                 traceback.print_exc()
-                return self.send(500, {"ok": False, "error": "The server could not save to its data folder (%s). "
-                                       "The host must allow writing to DATA_DIR (%s) on a persistent disk." % (e.strerror or e, DATA_DIR)})
+                if USE_KV:
+                    msg = "Database problem: %s" % e
+                elif ON_VERCEL:
+                    msg = ("Vercel cannot save files. In your Vercel project open Storage, connect an Upstash Redis "
+                           "database to this project, then redeploy (%s)." % (e.strerror or e))
+                else:
+                    msg = ("The server could not save to its data folder (%s). The host must allow writing to "
+                           "DATA_DIR (%s) on a persistent disk." % (e.strerror or e, DATA_DIR))
+                return self.send(500, {"ok": False, "error": msg})
             except Exception as e:  # never drop the connection without telling the user why
                 traceback.print_exc()
                 return self.send(500, {"ok": False, "error": "Server error: %s: %s" % (type(e).__name__, e)})
@@ -1337,11 +1475,44 @@ class Handler(BaseHTTPRequestHandler):
         self.route("DELETE")
 
 
+def app(environ, start_response):
+    """WSGI entry point (Vercel imports this). Runs the same Handler code without a socket."""
+    h = Handler.__new__(Handler)
+    method = environ.get("REQUEST_METHOD", "GET").upper()
+    h.command = method
+    h.path = (environ.get("PATH_INFO") or "/") + ("?" + environ["QUERY_STRING"] if environ.get("QUERY_STRING") else "")
+    hdr = Message()
+    for k, v in environ.items():
+        if k.startswith("HTTP_"):
+            hdr[k[5:].replace("_", "-").title()] = v
+    for k in ("CONTENT_TYPE", "CONTENT_LENGTH"):
+        if environ.get(k):
+            hdr[k.replace("_", "-").title()] = environ[k]
+    h.headers = hdr
+    h.rfile = environ["wsgi.input"]
+    out = {}
+
+    def send(code, data, ctype="application/json; charset=utf-8", extra=None):
+        raw = data if isinstance(data, bytes) else (json.dumps(data, ensure_ascii=False) if not isinstance(data, str) else data).encode("utf-8")
+        headers = [("Content-Type", ctype), ("Content-Length", str(len(raw))), ("Cache-Control", "no-store")]
+        headers += list((extra or {}).items())
+        out.update(code=code, headers=headers, raw=raw)
+
+    h.send = send
+    if method in ("GET", "POST", "PUT", "DELETE"):
+        h.route(method)
+    else:
+        send(405, {"error": "Method not allowed"})
+    code = out.get("code", 500)
+    start_response("%d %s" % (code, HTTPStatus(code).phrase), out.get("headers", []))
+    return [out.get("raw", b"")]
+
+
 def main():
     env_port = os.environ.get("PORT", "")
     port = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else int(env_port) if env_port.isdigit() else 8000
     host = os.environ.get("HOST") or ("0.0.0.0" if env_port else "127.0.0.1")
-    with LOCK:
+    with write_lock(True):
         save_db(load_db())  # create / upgrade data/data.json
         load_users()        # create data/users.json with the default admin / staff accounts
     server = ThreadingHTTPServer((host, port), Handler)

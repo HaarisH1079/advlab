@@ -103,7 +103,8 @@ function ProductModal({ ctx, id }) {
   const upload = e => {
     const file = e.target.files[0]; e.target.value = '';
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) return ctx.toast('File is larger than 10 MB');
+    const maxB = ctx.state.maxUpload || 10 * 1024 * 1024;
+    if (file.size > maxB) return ctx.toast('File is larger than ' + Math.round(maxB / 1048576) + ' MB');
     const rd = new FileReader();
     rd.onload = async () => { setUploading(true); try { const r = await api('POST', 'uploads', { name: file.name, data: rd.result }); setF(o => ({ ...o, invoiceFile: r.file })); ctx.toast('Invoice file attached'); } catch (err) { ctx.toast(err.message); } setUploading(false); };
     rd.readAsDataURL(file);
@@ -142,7 +143,7 @@ function ProductModal({ ctx, id }) {
       <Field label={bulk ? 'Purchase cost per unit (₹)' : 'Purchase cost (₹)'}><input type="number" min="0" {...bind('purchaseCost')} /></Field>
       <Field label="Vendor / Supplier"><input {...bind('vendor')} /></Field>
       <Field label="Invoice number"><input {...bind('invoice')} /></Field>
-      <Field label={<>Invoice file <small style={{ fontWeight: 400, color: 'var(--muted)' }}>(PDF or image, max 10 MB)</small></>}>
+      <Field label={<>Invoice file <small style={{ fontWeight: 400, color: 'var(--muted)' }}>(PDF or image, max {Math.round((ctx.state.maxUpload || 10485760) / 1048576)} MB)</small></>}>
         <div className="upload-row">{f.invoiceFile ? <><FileLink f={f.invoiceFile} /><button type="button" className="icon-btn" title="Remove file" onClick={() => setF(o => ({ ...o, invoiceFile: null }))}>×</button></>
           : <label className="btn upload-btn">{uploading ? 'Uploading…' : '⤒ Upload invoice'}<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif" hidden disabled={uploading} onChange={upload} /></label>}</div></Field>
       <Field label={<>Warranty expiry <small style={{ fontWeight: 400, color: 'var(--muted)' }}>(＋ adds 1 year from purchase date)</small></>}>
