@@ -5,15 +5,10 @@ Python backend (standard library only, no pip install needed).
 Run:   python server.py            (then open http://localhost:8000)
        python server.py 9000       (use another port)
 
-Hosting on Vercel: the same file exposes a WSGI "app" (see api/index.py and vercel.json).
-       Vercel cannot keep files, so connect an Upstash Redis database (Vercel > Storage); when
-       KV_REST_API_URL / KV_REST_API_TOKEN (or UPSTASH_REDIS_REST_URL / _TOKEN) are set, data, logins
-       and invoice files are stored there instead of ./data. Set SECRET_KEY to any long random text.
-
-Hosting as a website (Render, Railway, a VPS, Docker...):
-       PORT=8000 HOST=0.0.0.0 python server.py --no-browser
-       DATA_DIR=/var/data          keep data.json, users.json and uploads on a persistent disk
-       If PORT is set by the host, the server listens on 0.0.0.0 automatically.
+MongoDB Atlas (optional): put your connection string in mongodb_uri.txt next to this file
+       (or set the MONGODB_URI environment variable) and run  pip install -r requirements.txt.
+       Then every record is stored in Atlas (database "assetdesk": assets, people, movements, ...,
+       users) and invoice files in GridFS (invoices.files / invoices.chunks). Without it, ./data is used.
 
 - Serves the React frontend from ./static
 - Stores all inventory data in ./data/data.json (created from ./data/demo_data.json on first run)
@@ -23,6 +18,7 @@ Hosting as a website (Render, Railway, a VPS, Docker...):
 - Every assignment, shift, stock transaction and maintenance record stores who made it ("by").
 - Staff cannot add products directly: their Add Product becomes a request that an admin approves or rejects.
 - Invoice files are stored in ./data/uploads.
+- Trash: dead products (POST /api/trash) keep their full lifetime: alive period, cost, repairs and usage.
 """
 import base64
 import copy
@@ -34,15 +30,10 @@ import json
 import secrets
 import os
 import re
-import shutil
 import sys
 import threading
 import time
 import traceback
-import urllib.error
-import urllib.request
-from email.message import Message
-from http import HTTPStatus
 import webbrowser
 from datetime import date
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -50,14 +41,14 @@ from urllib.parse import urlparse, parse_qs, unquote
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE, "static")
-DATA_DIR = os.environ.get("DATA_DIR") or os.path.join(BASE, "data")
+DATA_DIR = os.path.join(BASE, "data")
 DATA_FILE = os.path.join(DATA_DIR, "data.json")
 DEMO_FILE = os.path.join(BASE, "data", "demo_data.json")  # shipped with the code, read-only
 USERS_FILE = os.path.join(DATA_DIR, "users.json")
 UPLOAD_DIR = os.path.join(DATA_DIR, "uploads")
 UPLOAD_TYPES = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
                 ".webp": "image/webp", ".gif": "image/gif"}
-MAX_UPLOAD = 10 * 1024 * 1024  # 10 MB per invoice file (3 MB on Vercel, see below)
+MAX_UPLOAD = 10 * 1024 * 1024  # 10 MB per invoice file
 MAX_BULK = 500
 DEFAULT_USERS = [("admin", "Administrator", "admin", "admin123"), ("staff", "Staff", "staff", "adv123")]
 
@@ -79,37 +70,105 @@ LOCK = threading.Lock()
 SESSION_DAYS = 7
 
 # ----------------------------------------------------------------- storage backend
-# Files in DATA_DIR by default. With an Upstash Redis (REST) database configured, everything goes there,
-# which is what Vercel needs (its functions cannot keep files).
-KV_URL = (os.environ.get("KV_REST_API_URL") or os.environ.get("UPSTASH_REDIS_REST_URL") or "").rstrip("/")
-KV_TOKEN = os.environ.get("KV_REST_API_TOKEN") or os.environ.get("UPSTASH_REDIS_REST_TOKEN") or ""
-USE_KV = bool(KV_URL and KV_TOKEN)
-KV_PREFIX = os.environ.get("KV_PREFIX") or "assetdesk:"
-ON_VERCEL = bool(os.environ.get("VERCEL"))
-if USE_KV or ON_VERCEL:
-    MAX_UPLOAD = 3 * 1024 * 1024  # Vercel accepts request bodies up to 4.5 MB (the file is sent base64-encoded)
+# Files in ./data by default. With a MongoDB Atlas connection string everything goes to Atlas instead.
 STORE_FILES = {"data": "data.json", "users": "users.json", "secret": "secret.key"}
+MONGO_URI_FILE = os.path.join(BASE, "mongodb_uri.txt")
 
 
-def kv(*cmd):
-    req = urllib.request.Request(KV_URL, data=json.dumps([str(c) for c in cmd]).encode("utf-8"), method="POST",
-                                 headers={"Authorization": "Bearer " + KV_TOKEN, "Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=25) as res:
-            out = json.loads(res.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        raise OSError("database error %s: %s" % (e.code, e.read()[:200].decode("utf-8", "replace")))
-    except urllib.error.URLError as e:
-        raise OSError("cannot reach the database: %s" % e.reason)
-    if isinstance(out, dict) and out.get("error"):
-        raise OSError("database error: %s" % out["error"])
-    return out.get("result") if isinstance(out, dict) else None
+def _mongo_uri():
+    uri = os.environ.get("MONGODB_URI", "").strip()
+    if not uri and os.path.isfile(MONGO_URI_FILE):
+        with open(MONGO_URI_FILE, encoding="utf-8") as f:
+            uri = next((ln.strip() for ln in f if ln.strip() and not ln.strip().startswith("#")), "")
+    return uri
+
+
+MONGO_URI = _mongo_uri()
+USE_MONGO = bool(MONGO_URI)
+STORAGE_NAME = "MongoDB Atlas" if USE_MONGO else "Local files"
+_MONGO = {}
+_SNAP = {}   # last saved JSON of each collection, so a save only rewrites what changed
+
+
+class MongoProblem(Exception):
+    pass
+
+
+def mongo():
+    """The Atlas database (connects on first use)."""
+    if "db" not in _MONGO:
+        try:
+            import gridfs
+            import pymongo
+        except ImportError:
+            raise MongoProblem("pymongo is not installed. Stop the server, run:  pip install -r requirements.txt  and start it again.")
+        client = pymongo.MongoClient(MONGO_URI, serverSelectionTimeoutMS=10000, appname="AssetDesk")
+        mdb = client.get_default_database(default=os.environ.get("MONGODB_DB") or "assetdesk")
+        _MONGO.update(db=mdb, fs=gridfs.GridFS(mdb, collection="invoices"))
+    return _MONGO["db"]
+
+
+def _clean(doc):
+    doc.pop("_id", None)
+    doc.pop("_order", None)
+    return doc
+
+
+def _write_coll(name, items):
+    snap = json.dumps(items, sort_keys=True, ensure_ascii=False, default=str)
+    if _SNAP.get(name) == snap:
+        return
+    coll = mongo()[name]
+    coll.delete_many({})
+    if items:
+        coll.insert_many([dict(x, _order=i) for i, x in enumerate(items)])
+    _SNAP[name] = snap
+
+
+def _read_coll(name):
+    items = [_clean(d) for d in mongo()[name].find({}).sort("_order", 1)]
+    _SNAP[name] = json.dumps(items, sort_keys=True, ensure_ascii=False, default=str)
+    return items
+
+
+def mongo_load_db():
+    """Rebuild the inventory from Atlas: one collection per record type plus a "settings" document."""
+    meta = mongo()["settings"].find_one({"_id": "data"})
+    if not meta:
+        return None
+    db = json.loads(meta["settings"])
+    for k in meta.get("lists", []):
+        db[k] = _read_coll(k)
+    return db
+
+
+def mongo_save_db(db):
+    lists = [k for k, v in db.items() if isinstance(v, list) and v and all(isinstance(x, dict) for x in v)
+             or k in ("assets", "people", "systems", "transactions", "maintenance", "movements", "requests")]
+    for k in lists:
+        _write_coll(k, db.get(k) or [])
+    others = {k: v for k, v in db.items() if k not in lists}
+    mongo()["settings"].replace_one({"_id": "data"}, {"_id": "data", "lists": lists,
+                                    "settings": json.dumps(others, ensure_ascii=False)}, upsert=True)
 
 
 def store_get(name):
     """Read a stored text document ("data", "users", "secret"); None if it does not exist yet."""
-    if USE_KV:
-        return kv("GET", KV_PREFIX + name)
+    if USE_MONGO:
+        if name == "data":
+            db = mongo_load_db()
+            if db is None and os.path.isfile(DATA_FILE):  # first run on Atlas: bring the local data across
+                with open(DATA_FILE, encoding="utf-8") as f:
+                    return f.read()
+            return None if db is None else json.dumps(db, ensure_ascii=False)
+        if name == "users":
+            users = _read_coll("users")
+            if not users and os.path.isfile(USERS_FILE):
+                with open(USERS_FILE, encoding="utf-8") as f:
+                    return f.read()
+            return json.dumps(users) if users else None
+        doc = mongo()["settings"].find_one({"_id": name})
+        return doc["value"] if doc else None
     path = os.path.join(DATA_DIR, STORE_FILES[name])
     if not os.path.exists(path):
         return None
@@ -118,8 +177,13 @@ def store_get(name):
 
 
 def store_put(name, text):
-    if USE_KV:
-        kv("SET", KV_PREFIX + name, text)
+    if USE_MONGO:
+        if name == "data":
+            mongo_save_db(json.loads(text))
+        elif name == "users":
+            _write_coll("users", json.loads(text))
+        else:
+            mongo()["settings"].replace_one({"_id": name}, {"_id": name, "value": text}, upsert=True)
         return
     os.makedirs(DATA_DIR, exist_ok=True)
     path = os.path.join(DATA_DIR, STORE_FILES[name])
@@ -130,8 +194,10 @@ def store_put(name, text):
 
 
 def upload_put(fid, raw):
-    if USE_KV:
-        kv("SET", KV_PREFIX + "upload:" + fid, base64.b64encode(raw).decode("ascii"))
+    if USE_MONGO:
+        mongo()
+        _MONGO["fs"].put(raw, _id=fid, filename=fid,
+                         contentType=UPLOAD_TYPES.get(os.path.splitext(fid)[1], "application/octet-stream"))
         return
     os.makedirs(UPLOAD_DIR, exist_ok=True)
     with open(os.path.join(UPLOAD_DIR, fid), "wb") as f:
@@ -139,9 +205,10 @@ def upload_put(fid, raw):
 
 
 def upload_get(fid):
-    if USE_KV:
-        v = kv("GET", KV_PREFIX + "upload:" + fid)
-        return base64.b64decode(v) if v else None
+    if USE_MONGO:
+        mongo()
+        f = _MONGO["fs"].find_one({"_id": fid})
+        return f.read() if f else None
     path = os.path.join(UPLOAD_DIR, fid)
     if not os.path.isfile(path):
         return None
@@ -150,35 +217,25 @@ def upload_get(fid):
 
 
 def upload_exists(fid):
-    if USE_KV:
-        return bool(kv("EXISTS", KV_PREFIX + "upload:" + fid))
+    if USE_MONGO:
+        mongo()
+        return _MONGO["fs"].exists(fid)
     return os.path.isfile(os.path.join(UPLOAD_DIR, fid))
 
 
-class write_lock:
-    """One change at a time. Threads share LOCK; separate Vercel instances share a short lock in the database."""
-    def __init__(self, shared):
-        self.shared = shared and USE_KV
-        self.token = secrets.token_hex(8)
+def copy_local_uploads_to_mongo():
+    """First run on Atlas: invoice files already in ./data/uploads are copied into GridFS."""
+    if not (USE_MONGO and os.path.isdir(UPLOAD_DIR)):
+        return 0
+    n = 0
+    for fid in os.listdir(UPLOAD_DIR):
+        if re.match(r"^[0-9a-f]{24}\.[a-z]+$", fid) and not upload_exists(fid):
+            with open(os.path.join(UPLOAD_DIR, fid), "rb") as f:
+                upload_put(fid, f.read())
+            n += 1
+    return n
 
-    def __enter__(self):
-        LOCK.acquire()
-        if self.shared:
-            for _ in range(100):
-                if kv("SET", KV_PREFIX + "lock", self.token, "NX", "PX", "15000"):
-                    return self
-                time.sleep(0.1)
-            LOCK.release()
-            raise ApiError("The server is busy, please try again", 503)
-        return self
 
-    def __exit__(self, *exc):
-        try:
-            if self.shared and kv("GET", KV_PREFIX + "lock") == self.token:
-                kv("DEL", KV_PREFIX + "lock")
-        finally:
-            LOCK.release()
-        return False
 ACTOR = {"name": "", "role": ""}   # who is making the current change (set per request while LOCK is held)
 
 
@@ -221,9 +278,9 @@ _SECRET = {}
 
 
 def secret_key():
-    """Signs login cookies. SECRET_KEY from the environment, else generated once and stored."""
+    """Signs login cookies (key generated once and kept in data/secret.key)."""
     if "k" not in _SECRET:
-        k = os.environ.get("SECRET_KEY") or store_get("secret")
+        k = store_get("secret")
         if not k:
             k = secrets.token_hex(32)
             store_put("secret", k)
@@ -255,7 +312,7 @@ def check_login(username, password):
 
 
 def user_for_token(token):
-    """Login cookies are signed, so they work across restarts and across Vercel instances."""
+    """Login cookies are signed, so a login survives a server restart."""
     try:
         name, exp, sig = (token or "").split(".")
         name = base64.urlsafe_b64decode(name + "=" * (-len(name) % 4)).decode("utf-8")
@@ -372,7 +429,7 @@ def load_db():
 
 def save_db(db):
     migrate(db)
-    store_put("data", json.dumps(db, indent=2 if not USE_KV else None, ensure_ascii=False))
+    store_put("data", json.dumps(db, indent=2, ensure_ascii=False))
 
 
 # ----------------------------------------------------------------- data rules
@@ -427,6 +484,9 @@ def migrate(d):
             a["condition"] = "Not Working" if a.get("status") in ("Repair", "Dead") else "Working"
         derive_status(d, a)
         prune_systems(d, a)  # drop stale system parts left behind by older versions
+        if a.get("status") == "Dead" and not a.get("deadDate"):
+            moves = [m.get("date") for m in d["movements"] if m.get("assetId") == a["id"] and m.get("date")]
+            a["deadDate"] = max(moves) if moves else (a.get("purchaseDate") or today())
 
 
 def next_product_id(db, pcat):
@@ -575,6 +635,11 @@ def update_product(db, asset_id, body):
         raise ApiError("Unknown status")
     if a["status"] == "Dead":
         a["condition"] = "Not Working"
+        if o.get("status") != "Dead":
+            a.update(deadDate=today(), deadBy=actor(), deadReason=a.get("deadReason") or "Marked dead in the edit form")
+    elif o.get("status") == "Dead":
+        for k in ("deadDate", "deadBy", "deadReason"):
+            a.pop(k, None)
     if a["employee"]:
         p = find_person(db, name=a["employee"])
         if not p:
@@ -772,6 +837,121 @@ def move_many(db, body):
     if not moved:
         raise ApiError("Those products are already at " + dest)
     return "%d product%s moved to %s" % (moved, "" if moved == 1 else "s", dest)
+
+
+# ----------------------------------------------------------------- trash (dead stock) and lifetime
+
+def to_date(v):
+    try:
+        return date.fromisoformat(s(v)[:10])
+    except ValueError:
+        return None
+
+
+def span_text(days):
+    y, rest = divmod(max(0, days), 365)
+    m, d = divmod(rest, 30)
+    parts = [("%d yr" % y) if y else "", ("%d mo" % m) if m else "", ("%d d" % d) if d and not y else ""]
+    return " ".join(x for x in parts if x) or "0 d"
+
+
+def place_kind(db, v):
+    """What a "from" / "to" text in the movement log means: inventory, a location (or a system in it) or an employee."""
+    v = s(v)
+    head = v.split(" · ")[0]
+    if not v or v in ("—", "-", "Trash") or head == STORE or head.startswith("Store"):
+        return "inventory"
+    if head in db["labs"]:
+        return "location"
+    return "employee" if " · " in v else "location"
+
+
+def move_kind(db, m):
+    act = m.get("action", "")
+    if act == "Moved to Trash":
+        return "dead"
+    if act in ("Assign to employee", "Assigned"):
+        return "employee"
+    if act in ("Return to store", "Restored from Trash"):
+        return "inventory"
+    return place_kind(db, m.get("to"))
+
+
+def lifetime(db, a):
+    """Alive period, cost and usage of one product, worked out from its purchase date, movements and repairs."""
+    moves = [m for m in db["movements"] if m.get("assetId") == a["id"] and to_date(m.get("date"))]
+    moves.sort(key=lambda m: m["date"])
+    start = to_date(a.get("purchaseDate")) or (to_date(moves[0]["date"]) if moves else None) or date.today()
+    end = (to_date(a.get("deadDate")) if a.get("status") == "Dead" else None) or date.today()
+    end = max(end, start)
+    alive = (end - start).days
+    days = {"inventory": 0, "location": 0, "employee": 0}
+    # before its first recorded movement the product was where that movement took it from
+    t, st = start, place_kind(db, moves[0].get("from")) if moves else ("employee" if a.get("employee") else
+                                                                   "inventory" if a.get("location") == STORE else "location")
+    for m in moves:
+        d = min(max(to_date(m["date"]), start), end)
+        if st in days:
+            days[st] += (d - t).days
+        t, st = d, move_kind(db, m)
+    if st in days:
+        days[st] += (end - t).days
+    people = []
+    for m in moves:
+        for side in ("from", "to"):
+            v = s(m.get(side))
+            if (side == "to" and move_kind(db, m) == "employee") or (side == "from" and place_kind(db, v) == "employee"):
+                n = v.split(" · ")[0]
+                if n and n not in people:
+                    people.append(n)
+    if a.get("employee") and a["employee"] not in people:
+        people.append(a["employee"])
+    repairs = [x for x in db["maintenance"] if x.get("assetId") == a["id"]]
+    repair_cost = sum(num(x.get("cost")) for x in repairs)
+    cost = num(a.get("purchaseCost"))
+    used = days["location"] + days["employee"]
+    return {"start": start.isoformat(), "end": end.isoformat(), "aliveDays": alive, "alive": span_text(alive),
+            "cost": cost, "repairs": len(repairs), "repairCost": repair_cost, "totalCost": cost + repair_cost,
+            "costPerMonth": round((cost + repair_cost) / max(1, alive) * 30, 2),
+            "days": days, "usedDays": used, "usagePct": round(100 * used / alive) if alive else 0,
+            "employees": people, "moves": len(moves),
+            "warrantyLeft": bool(a.get("warranty") and to_date(a.get("warranty")) and to_date(a.get("warranty")) > end)}
+
+
+def trash_products(db, body):
+    ids = [s(i) for i in body.get("assetIds") or []]
+    if not ids:
+        raise ApiError("Nothing to move to Trash")
+    reason = s(body.get("reason")) or "Not working / end of life"
+    dt = s(body.get("date")) or today()
+    done = 0
+    for i in ids:
+        a = find_asset(db, i)
+        if a.get("status") == "Dead":
+            continue
+        frm = place_of(a)
+        a.update(status="Dead", condition="Not Working", employee="", dept="", assignedDate="", location=STORE,
+                 deadDate=dt, deadReason=reason, deadBy=actor())
+        prune_systems(db, a)
+        db["movements"].append({"date": dt, "assetId": a["id"], "action": "Moved to Trash", "from": frm, "to": "Trash",
+                                "notes": reason})
+        done += 1
+    if not done:
+        raise ApiError("Those products are already in Trash")
+    return "%d product%s moved to Trash" % (done, "" if done == 1 else "s")
+
+
+def restore_product(db, asset_id):
+    a = find_asset(db, asset_id)
+    if a.get("status") != "Dead":
+        raise ApiError("This product is not in Trash")
+    for k in ("deadDate", "deadBy", "deadReason"):
+        a.pop(k, None)
+    a.update(status="Available", condition="Working", location=STORE, employee="", dept="")
+    derive_status(db, a)
+    db["movements"].append({"date": today(), "assetId": a["id"], "action": "Restored from Trash", "from": "Trash",
+                            "to": STORE, "notes": "Back in service"})
+    return a["name"] + " restored to Inventory"
 
 
 # ----------------------------------------------------------------- staff product requests
@@ -1013,7 +1193,8 @@ def stats(db):
 
 
 def state(db):
-    return {"db": db, "stats": stats(db), "logs": log_entries(db), "store": STORE, "today": today(), "maxUpload": MAX_UPLOAD,
+    return {"db": db, "stats": stats(db), "logs": log_entries(db), "store": STORE, "today": today(), "maxUpload": MAX_UPLOAD, "storage": STORAGE_NAME,
+            "life": {a["id"]: lifetime(db, a) for a in db["assets"] if a.get("status") == "Dead"},
             "nextIds": {"ASSET": next_product_id(db, "ASSET"), "COMPONENT": next_product_id(db, "COMPONENT")}}
 
 
@@ -1172,6 +1353,12 @@ def handle_api(method, parts, body, qs):
             res = "Request %s cancelled" % p[1]
     elif p == ["assign"] and method == "POST":
         res = assign(db, body)
+    elif p == ["trash"] and method == "POST":
+        res = trash_products(db, body)
+    elif p[0] == "trash" and len(p) == 3 and p[2] == "restore" and method == "POST":
+        if ACTOR["role"] != "admin":
+            raise ApiError("Only an admin can restore products from Trash", 403)
+        res = restore_product(db, p[1])
     elif p == ["move"] and method == "POST":
         res = move_many(db, body)
     elif p[0] == "transactions":
@@ -1354,10 +1541,6 @@ MIME = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", 
 
 
 class Handler(BaseHTTPRequestHandler):
-    def secure_flag(self):
-        # behind an HTTPS host (Render, Railway, nginx...) mark the login cookie Secure
-        return "; Secure" if self.headers.get("X-Forwarded-Proto", "").lower() == "https" else ""
-
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.command, self.path))
 
@@ -1394,7 +1577,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ApiError("Request too large", 413)
                 if length:
                     body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
-                with write_lock(method != "GET"):
+                with LOCK:
                     # ---- login / logout (no session needed)
                     if parts == ["login"] and method == "POST":
                         u = check_login(body.get("username"), body.get("password"))
@@ -1402,7 +1585,7 @@ class Handler(BaseHTTPRequestHandler):
                             raise ApiError("Wrong username or password", 401)
                         token = make_token(u)
                         return self.send(200, {"ok": True, "user": public_user(u)}, extra={
-                            "Set-Cookie": "ad_session=%s; Path=/; HttpOnly; SameSite=Strict%s" % (token, self.secure_flag())})
+                            "Set-Cookie": "ad_session=%s; Path=/; HttpOnly; SameSite=Strict" % token})
                     token = self.cookie("ad_session")
                     if parts == ["logout"] and method == "POST":
                         return self.send(200, {"ok": True}, extra={"Set-Cookie": "ad_session=; Path=/; Max-Age=0; SameSite=Strict"})
@@ -1441,16 +1624,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, {"ok": False, "error": "Bad request: %s" % e})
             except OSError as e:
                 traceback.print_exc()
-                if USE_KV:
-                    msg = "Database problem: %s" % e
-                elif ON_VERCEL:
-                    msg = ("Vercel cannot save files. In your Vercel project open Storage, connect an Upstash Redis "
-                           "database to this project, then redeploy (%s)." % (e.strerror or e))
-                else:
-                    msg = ("The server could not save to its data folder (%s). The host must allow writing to "
-                           "DATA_DIR (%s) on a persistent disk." % (e.strerror or e, DATA_DIR))
+                msg = ("The server could not save to its data folder (%s): %s" % (DATA_DIR, e.strerror or e))
                 return self.send(500, {"ok": False, "error": msg})
+            except MongoProblem as e:
+                return self.send(500, {"ok": False, "error": str(e)})
             except Exception as e:  # never drop the connection without telling the user why
+                if type(e).__module__.split(".")[0] in ("pymongo", "gridfs", "bson"):
+                    traceback.print_exc()
+                    return self.send(500, {"ok": False, "error": "MongoDB Atlas problem: %s. Check the connection string and "
+                                           "password in mongodb_uri.txt and that your IP is allowed under Network Access." %
+                                           str(e).split(",")[0][:300]})
                 traceback.print_exc()
                 return self.send(500, {"ok": False, "error": "Server error: %s: %s" % (type(e).__name__, e)})
         if method != "GET":
@@ -1475,50 +1658,28 @@ class Handler(BaseHTTPRequestHandler):
         self.route("DELETE")
 
 
-def app(environ, start_response):
-    """WSGI entry point (Vercel imports this). Runs the same Handler code without a socket."""
-    h = Handler.__new__(Handler)
-    method = environ.get("REQUEST_METHOD", "GET").upper()
-    h.command = method
-    h.path = (environ.get("PATH_INFO") or "/") + ("?" + environ["QUERY_STRING"] if environ.get("QUERY_STRING") else "")
-    hdr = Message()
-    for k, v in environ.items():
-        if k.startswith("HTTP_"):
-            hdr[k[5:].replace("_", "-").title()] = v
-    for k in ("CONTENT_TYPE", "CONTENT_LENGTH"):
-        if environ.get(k):
-            hdr[k.replace("_", "-").title()] = environ[k]
-    h.headers = hdr
-    h.rfile = environ["wsgi.input"]
-    out = {}
-
-    def send(code, data, ctype="application/json; charset=utf-8", extra=None):
-        raw = data if isinstance(data, bytes) else (json.dumps(data, ensure_ascii=False) if not isinstance(data, str) else data).encode("utf-8")
-        headers = [("Content-Type", ctype), ("Content-Length", str(len(raw))), ("Cache-Control", "no-store")]
-        headers += list((extra or {}).items())
-        out.update(code=code, headers=headers, raw=raw)
-
-    h.send = send
-    if method in ("GET", "POST", "PUT", "DELETE"):
-        h.route(method)
-    else:
-        send(405, {"error": "Method not allowed"})
-    code = out.get("code", 500)
-    start_response("%d %s" % (code, HTTPStatus(code).phrase), out.get("headers", []))
-    return [out.get("raw", b"")]
-
-
 def main():
-    env_port = os.environ.get("PORT", "")
-    port = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else int(env_port) if env_port.isdigit() else 8000
-    host = os.environ.get("HOST") or ("0.0.0.0" if env_port else "127.0.0.1")
-    with write_lock(True):
-        save_db(load_db())  # create / upgrade data/data.json
-        load_users()        # create data/users.json with the default admin / staff accounts
-    server = ThreadingHTTPServer((host, port), Handler)
+    port = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 8000
+    if USE_MONGO:
+        print("Connecting to MongoDB Atlas ...")
+    try:
+        with LOCK:
+            save_db(load_db())  # create / upgrade the inventory (data/data.json or Atlas)
+            save_users(load_users())  # create the default admin / staff accounts
+            moved = copy_local_uploads_to_mongo()
+    except MongoProblem as e:
+        sys.exit(str(e))
+    except Exception as e:
+        if USE_MONGO and type(e).__module__.split(".")[0] in ("pymongo", "gridfs", "bson"):
+            sys.exit("Cannot connect to MongoDB Atlas: %s\nCheck mongodb_uri.txt (user, password) and Atlas > Network Access." % e)
+        raise
+    print("Data is stored in: " + (STORAGE_NAME + " (database '%s')" % mongo().name if USE_MONGO else os.path.abspath(DATA_DIR)))
+    if USE_MONGO and moved:
+        print("Copied %d invoice file(s) from data/uploads into MongoDB Atlas" % moved)
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     url = "http://localhost:%d" % port
     print("AssetDesk is running at " + url + "  (press Ctrl+C to stop)")
-    if "--no-browser" not in sys.argv and not env_port:
+    if "--no-browser" not in sys.argv:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     try:
         server.serve_forever()

@@ -1,0 +1,3 @@
+# Paste your MongoDB Atlas connection string on the next line, then save this file as mongodb_uri.txt
+# (same folder as server.py). Replace <password> with your database user password.
+mongodb+srv://assetdesk_app:<password>@cluster0.xxxxx.mongodb.net/assetdesk?retryWrites=true&w=majority

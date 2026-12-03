@@ -3,14 +3,14 @@
     "username": "admin",
     "name": "Administrator",
     "role": "admin",
-    "salt": "80bedf74c151de379a4f9d53f76e6d3e",
-    "hash": "d4ccdaa8ed37faeb27277eb355c6972b61cfd1319664262b7ec5a5f4485db153"
+    "salt": "c7a650e9189bf97b59c229d1552b965c",
+    "hash": "3c4cf20625eb54f6f8e9103e573687205f200f9360e87ee9e053e260d22d3705"
   },
   {
     "username": "staff",
     "name": "Staff",
     "role": "staff",
-    "salt": "c5e728a024efece395e5abcaf404f5e2",
-    "hash": "969f8daeef0e2354e6d1233eb2f46f2d7ebd0bb2477b2df22afdf36a7fd3cea7"
+    "salt": "3db10ce90558f2717595e0c27e91afb1",
+    "hash": "147951a475631f1e9e894ceb9ef13537ccecae7368df2792863bcd26810e7d2d"
   }
 ]
