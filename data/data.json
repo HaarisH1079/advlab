@@ -78,18 +78,17 @@
     "Memory Card": "Component"
   },
   "locations": [
-    "Inventory"
-  ],
-  "labs": [
-    "Computer Lab 1",
-    "Computer Lab 2",
-    "Physics Lab",
-    "Chemistry Lab",
     "Head Office",
     "Admin Office",
     "Accounts Department",
     "IT Room",
     "Store Room"
+  ],
+  "labs": [
+    "Computer Lab 1",
+    "Computer Lab 2",
+    "Physics Lab",
+    "Chemistry Lab"
   ],
   "people": [
     {
@@ -128,8 +127,7 @@
       "vendor": "Dell India",
       "invoice": "INV-25031",
       "warranty": "2028-03-12",
-      "notes": "Primary workstation monitor",
-      "condition": "Working"
+      "notes": "Primary workstation monitor"
     },
     {
       "id": "AST-1002",
@@ -139,7 +137,7 @@
       "model": "M185",
       "serial": "LG-MS-19082",
       "location": "Head Office",
-      "status": "Live",
+      "status": "Available",
       "employee": "",
       "dept": "",
       "purchaseDate": "2026-01-08",
@@ -147,8 +145,7 @@
       "vendor": "Tech Supplies",
       "invoice": "TS-1042",
       "warranty": "2027-01-08",
-      "notes": "",
-      "condition": "Working"
+      "notes": ""
     },
     {
       "id": "AST-1003",
@@ -166,8 +163,7 @@
       "vendor": "HP Store",
       "invoice": "HP-8922",
       "warranty": "2026-11-20",
-      "notes": "",
-      "condition": "Working"
+      "notes": ""
     },
     {
       "id": "AST-1004",
@@ -196,7 +192,7 @@
       "model": "M404dn",
       "serial": "HP-PR-32011",
       "location": "Admin Office",
-      "status": "Live",
+      "status": "Available",
       "employee": "",
       "dept": "",
       "purchaseDate": "2025-06-02",
@@ -204,8 +200,7 @@
       "vendor": "Office World",
       "invoice": "OW-661",
       "warranty": "2027-06-02",
-      "notes": "",
-      "condition": "Working"
+      "notes": ""
     },
     {
       "id": "AST-1006",
@@ -223,8 +218,7 @@
       "vendor": "Power Hub",
       "invoice": "PH-910",
       "warranty": "2027-09-15",
-      "notes": "",
-      "condition": "Working"
+      "notes": ""
     },
     {
       "id": "AST-1007",
@@ -234,7 +228,7 @@
       "model": "E2223HN",
       "serial": "DL-MN-90111",
       "location": "Computer Lab 1",
-      "status": "Live",
+      "status": "Available",
       "employee": "",
       "dept": "",
       "purchaseDate": "2025-07-10",
@@ -242,8 +236,7 @@
       "vendor": "Dell India",
       "invoice": "INV-25107",
       "warranty": "2028-07-10",
-      "notes": "Sys 1",
-      "condition": "Working"
+      "notes": "Sys 1"
     },
     {
       "id": "AST-1008",
@@ -253,7 +246,7 @@
       "model": "M70t",
       "serial": "LN-CPU-80412",
       "location": "Computer Lab 1",
-      "status": "Live",
+      "status": "Available",
       "employee": "",
       "dept": "",
       "purchaseDate": "2025-07-10",
@@ -261,8 +254,7 @@
       "vendor": "Lenovo",
       "invoice": "LN-2107",
       "warranty": "2028-07-10",
-      "notes": "Sys 1",
-      "condition": "Working"
+      "notes": "Sys 1"
     },
     {
       "id": "AST-1009",
@@ -272,7 +264,7 @@
       "model": "K120",
       "serial": "LG-KB-40233",
       "location": "Computer Lab 1",
-      "status": "Live",
+      "status": "Available",
       "employee": "",
       "dept": "",
       "purchaseDate": "2025-07-10",
@@ -280,8 +272,7 @@
       "vendor": "Tech Supplies",
       "invoice": "TS-0988",
       "warranty": "2027-07-10",
-      "notes": "Sys 1",
-      "condition": "Working"
+      "notes": "Sys 1"
     },
     {
       "id": "AST-1010",
@@ -291,7 +282,7 @@
       "model": "B100",
       "serial": "LG-MS-40512",
       "location": "Computer Lab 1",
-      "status": "Live",
+      "status": "Available",
       "employee": "",
       "dept": "",
       "purchaseDate": "2025-07-10",
@@ -299,264 +290,7 @@
       "vendor": "Tech Supplies",
       "invoice": "TS-0988",
       "warranty": "2026-12-15",
-      "notes": "Sys 1",
-      "condition": "Working"
-    },
-    {
-      "name": "dell inspiron",
-      "category": "Laptop",
-      "brand": "dell",
-      "model": "",
-      "serial": "",
-      "purchaseDate": "",
-      "vendor": "",
-      "invoice": "",
-      "warranty": "",
-      "notes": "",
-      "id": "AST-1011",
-      "purchaseCost": 123223,
-      "invoiceFile": null,
-      "location": "Inventory",
-      "status": "Available",
-      "condition": "Working",
-      "employee": "",
-      "dept": "",
-      "assignedDate": "",
-      "addedBy": "Administrator",
-      "addedOn": "2026-12-03"
-    },
-    {
-      "name": "dell inspiron",
-      "category": "Laptop",
-      "brand": "dell",
-      "model": "",
-      "serial": "",
-      "purchaseDate": "",
-      "vendor": "",
-      "invoice": "",
-      "warranty": "",
-      "notes": "",
-      "id": "AST-1012",
-      "purchaseCost": 123223,
-      "invoiceFile": null,
-      "location": "Inventory",
-      "status": "Available",
-      "condition": "Working",
-      "employee": "",
-      "dept": "",
-      "assignedDate": "",
-      "addedBy": "Administrator",
-      "addedOn": "2026-12-03"
-    },
-    {
-      "name": "dell inspiron",
-      "category": "Laptop",
-      "brand": "dell",
-      "model": "",
-      "serial": "",
-      "purchaseDate": "",
-      "vendor": "",
-      "invoice": "",
-      "warranty": "",
-      "notes": "",
-      "id": "AST-1013",
-      "purchaseCost": 123223,
-      "invoiceFile": null,
-      "location": "Inventory",
-      "status": "Available",
-      "condition": "Working",
-      "employee": "",
-      "dept": "",
-      "assignedDate": "",
-      "addedBy": "Administrator",
-      "addedOn": "2026-12-03"
-    },
-    {
-      "name": "dell inspiron",
-      "category": "Laptop",
-      "brand": "dell",
-      "model": "",
-      "serial": "",
-      "purchaseDate": "",
-      "vendor": "",
-      "invoice": "",
-      "warranty": "",
-      "notes": "",
-      "id": "AST-1014",
-      "purchaseCost": 123223,
-      "invoiceFile": null,
-      "location": "Inventory",
-      "status": "Available",
-      "condition": "Working",
-      "employee": "",
-      "dept": "",
-      "assignedDate": "",
-      "addedBy": "Administrator",
-      "addedOn": "2026-12-03"
-    },
-    {
-      "name": "dell inspiron",
-      "category": "Laptop",
-      "brand": "dell",
-      "model": "",
-      "serial": "",
-      "purchaseDate": "",
-      "vendor": "",
-      "invoice": "",
-      "warranty": "",
-      "notes": "",
-      "id": "AST-1015",
-      "purchaseCost": 123223,
-      "invoiceFile": null,
-      "location": "Inventory",
-      "status": "Available",
-      "condition": "Working",
-      "employee": "",
-      "dept": "",
-      "assignedDate": "",
-      "addedBy": "Administrator",
-      "addedOn": "2026-12-03"
-    },
-    {
-      "name": "dell inspiron",
-      "category": "Laptop",
-      "brand": "dell",
-      "model": "",
-      "serial": "",
-      "purchaseDate": "",
-      "vendor": "",
-      "invoice": "",
-      "warranty": "",
-      "notes": "",
-      "id": "AST-1016",
-      "purchaseCost": 123223,
-      "invoiceFile": null,
-      "location": "Inventory",
-      "status": "Available",
-      "condition": "Working",
-      "employee": "",
-      "dept": "",
-      "assignedDate": "",
-      "addedBy": "Administrator",
-      "addedOn": "2026-12-03"
-    },
-    {
-      "name": "dell inspiron",
-      "category": "Laptop",
-      "brand": "dell",
-      "model": "",
-      "serial": "",
-      "purchaseDate": "",
-      "vendor": "",
-      "invoice": "",
-      "warranty": "",
-      "notes": "",
-      "id": "AST-1017",
-      "purchaseCost": 123223,
-      "invoiceFile": null,
-      "location": "Inventory",
-      "status": "Available",
-      "condition": "Working",
-      "employee": "",
-      "dept": "",
-      "assignedDate": "",
-      "addedBy": "Administrator",
-      "addedOn": "2026-12-03"
-    },
-    {
-      "name": "dell inspiron",
-      "category": "Laptop",
-      "brand": "dell",
-      "model": "",
-      "serial": "",
-      "purchaseDate": "",
-      "vendor": "",
-      "invoice": "",
-      "warranty": "",
-      "notes": "",
-      "id": "AST-1018",
-      "purchaseCost": 123223,
-      "invoiceFile": null,
-      "location": "Inventory",
-      "status": "Available",
-      "condition": "Working",
-      "employee": "",
-      "dept": "",
-      "assignedDate": "",
-      "addedBy": "Administrator",
-      "addedOn": "2026-12-03"
-    },
-    {
-      "name": "dell inspiron",
-      "category": "Laptop",
-      "brand": "dell",
-      "model": "",
-      "serial": "",
-      "purchaseDate": "",
-      "vendor": "",
-      "invoice": "",
-      "warranty": "",
-      "notes": "",
-      "id": "AST-1019",
-      "purchaseCost": 123223,
-      "invoiceFile": null,
-      "location": "Inventory",
-      "status": "Available",
-      "condition": "Working",
-      "employee": "",
-      "dept": "",
-      "assignedDate": "",
-      "addedBy": "Administrator",
-      "addedOn": "2026-12-03"
-    },
-    {
-      "name": "dell inspiron",
-      "category": "Laptop",
-      "brand": "dell",
-      "model": "",
-      "serial": "",
-      "purchaseDate": "",
-      "vendor": "",
-      "invoice": "",
-      "warranty": "",
-      "notes": "",
-      "id": "AST-1020",
-      "purchaseCost": 123223,
-      "invoiceFile": null,
-      "location": "Inventory",
-      "status": "Available",
-      "condition": "Working",
-      "employee": "",
-      "dept": "",
-      "assignedDate": "",
-      "addedBy": "Administrator",
-      "addedOn": "2026-12-03"
-    },
-    {
-      "name": "aws",
-      "category": "Server",
-      "brand": "dell",
-      "model": "",
-      "serial": "12312",
-      "purchaseDate": "2026-12-26",
-      "vendor": "",
-      "invoice": "",
-      "warranty": "2028-12-26",
-      "notes": "",
-      "id": "AST-1021",
-      "purchaseCost": 100001,
-      "invoiceFile": {
-        "id": "1fab57b146eaed4f6056ae68.png",
-        "name": "devops-process-ajk6p.png"
-      },
-      "location": "Inventory",
-      "status": "Available",
-      "condition": "Working",
-      "employee": "",
-      "dept": "",
-      "assignedDate": "",
-      "addedBy": "Administrator",
-      "addedOn": "2026-12-03"
+      "notes": "Sys 1"
     }
   ],
   "systems": [
@@ -580,8 +314,7 @@
       "quantity": 5,
       "reference": "PO-2026-118",
       "vendor": "Tech Supplies",
-      "notes": "New stock received",
-      "by": ""
+      "notes": "New stock received"
     },
     {
       "date": "2026-11-16",
@@ -590,8 +323,7 @@
       "quantity": 1,
       "reference": "RET-024",
       "vendor": "Internal",
-      "notes": "Returned by employee",
-      "by": ""
+      "notes": "Returned by employee"
     }
   ],
   "maintenance": [
@@ -603,8 +335,7 @@
       "vendor": "Lenovo Service Centre",
       "cost": 0,
       "status": "Open",
-      "resolution": "",
-      "by": ""
+      "resolution": ""
     }
   ],
   "movements": [
@@ -614,8 +345,7 @@
       "action": "Added to register",
       "from": "—",
       "to": "Computer Lab 1",
-      "notes": "Lab setup",
-      "by": ""
+      "notes": "Lab setup"
     },
     {
       "date": "2026-11-18",
@@ -623,108 +353,7 @@
       "action": "Assigned",
       "from": "Store Room",
       "to": "Arun Kumar · IT · Head Office",
-      "notes": "Initial allocation",
-      "by": ""
-    },
-    {
-      "date": "2026-12-03",
-      "assetId": "AST-1011",
-      "action": "Added to register",
-      "from": "—",
-      "to": "Inventory",
-      "notes": "Bulk add of 10",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-12-03",
-      "assetId": "AST-1012",
-      "action": "Added to register",
-      "from": "—",
-      "to": "Inventory",
-      "notes": "Bulk add of 10",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-12-03",
-      "assetId": "AST-1013",
-      "action": "Added to register",
-      "from": "—",
-      "to": "Inventory",
-      "notes": "Bulk add of 10",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-12-03",
-      "assetId": "AST-1014",
-      "action": "Added to register",
-      "from": "—",
-      "to": "Inventory",
-      "notes": "Bulk add of 10",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-12-03",
-      "assetId": "AST-1015",
-      "action": "Added to register",
-      "from": "—",
-      "to": "Inventory",
-      "notes": "Bulk add of 10",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-12-03",
-      "assetId": "AST-1016",
-      "action": "Added to register",
-      "from": "—",
-      "to": "Inventory",
-      "notes": "Bulk add of 10",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-12-03",
-      "assetId": "AST-1017",
-      "action": "Added to register",
-      "from": "—",
-      "to": "Inventory",
-      "notes": "Bulk add of 10",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-12-03",
-      "assetId": "AST-1018",
-      "action": "Added to register",
-      "from": "—",
-      "to": "Inventory",
-      "notes": "Bulk add of 10",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-12-03",
-      "assetId": "AST-1019",
-      "action": "Added to register",
-      "from": "—",
-      "to": "Inventory",
-      "notes": "Bulk add of 10",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-12-03",
-      "assetId": "AST-1020",
-      "action": "Added to register",
-      "from": "—",
-      "to": "Inventory",
-      "notes": "Bulk add of 10",
-      "by": "Administrator"
-    },
-    {
-      "date": "2026-12-03",
-      "assetId": "AST-1021",
-      "action": "Added to register",
-      "from": "—",
-      "to": "Inventory",
-      "notes": "",
-      "by": "Administrator"
+      "notes": "Initial allocation"
     }
-  ],
-  "requests": []
+  ]
 }

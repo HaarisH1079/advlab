@@ -1,4 +1,4 @@
-ASSETDESK v2.5 — Python backend + React app (Vite)
+ASSETDESK v2.6 — Python backend + React app (Vite)
 
 RUN (no Node.js needed: the React app is already built into static/)
 1. Install Python 3.8 or newer (see requirements.txt).
@@ -27,19 +27,28 @@ TRASH (Assignments & Shifts > Trash tab)
 Every assignment, shift, stock transaction, maintenance record and product added stores the name of
 the user who made it, shown as "by ..." in the logs and in the CSV reports.
 
-MONGODB ATLAS (optional: keep all data and invoice files in the cloud)
+MONGODB ATLAS (optional locally, required on Vercel)
 1. pip install -r requirements.txt          (installs pymongo)
-2. Copy mongodb_uri.example.txt to mongodb_uri.txt and paste your Atlas connection string in it.
+2. Open .env and replace the example MONGODB_URI with your Atlas connection string (real password in it).
+   Optional: change SECRET_KEY to any long random text.
 3. python server.py   ->  it prints "Data is stored in: MongoDB Atlas (database 'assetdesk')".
 On the first start the server copies your current data/data.json, logins and data/uploads files into Atlas.
 Atlas collections: assets, people, systems, movements, transactions, maintenance, requests, users, settings,
-and invoice files in GridFS (invoices.files + invoices.chunks). Delete mongodb_uri.txt to go back to local files.
-Never share or upload mongodb_uri.txt: it contains your database password.
+and invoice files in GridFS (invoices.files + invoices.chunks). Leave the example MONGODB_URI in .env to use local files.
+.env holds your database password: it is in .gitignore, so it is never pushed to GitHub.
+
+VERCEL
+Push this folder to GitHub (without .env), import it in Vercel (Framework Preset: Other; vercel.json sets the
+build), add MONGODB_URI, MONGODB_DB and SECRET_KEY under Settings > Environment Variables, and allow 0.0.0.0/0 in
+Atlas > Network Access. Invoice files are limited to 3 MB on Vercel. Full steps: see the guide in the thread.
 
 FILES
 server.py                Backend: login, roles, all rules, IDs, statuses, assignments, repairs, validation, reports, CSV, uploads.
 requirements.txt         Python dependencies (pymongo, only needed for MongoDB Atlas).
-mongodb_uri.example.txt  Template for your Atlas connection string (save as mongodb_uri.txt).
+.env                     Your settings: MONGODB_URI, MONGODB_DB, SECRET_KEY (private, not pushed to GitHub).
+.env.example             The same file with example values, safe to share.
+api/index.py             Vercel entry point (runs server.py).
+vercel.json              Vercel settings: builds frontend/ into static/, sends /api/* to api/index.py.
 data/data.json           Your live inventory data when not using Atlas.
 data/demo_data.json      Demo data used by Settings > Reset demo data.
 data/secret.key          Key that signs login cookies (created on first run).

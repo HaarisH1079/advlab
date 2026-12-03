@@ -1,6 +1,8 @@
 data/users.json
 data/secret.key
 data/uploads/
+.env
 mongodb_uri.txt
 __pycache__/
 frontend/node_modules/
+.vercel

@@ -5,10 +5,13 @@ Python backend (standard library only, no pip install needed).
 Run:   python server.py            (then open http://localhost:8000)
        python server.py 9000       (use another port)
 
-MongoDB Atlas (optional): put your connection string in mongodb_uri.txt next to this file
-       (or set the MONGODB_URI environment variable) and run  pip install -r requirements.txt.
+MongoDB Atlas (optional): put your connection string in .env as MONGODB_URI=... (or set the
+       MONGODB_URI environment variable, as on Vercel) and run  pip install -r requirements.txt.
        Then every record is stored in Atlas (database "assetdesk": assets, people, movements, ...,
        users) and invoice files in GridFS (invoices.files / invoices.chunks). Without it, ./data is used.
+
+Vercel: api/index.py imports the WSGI "app" defined at the end of this file; vercel.json builds the React
+       app (frontend/) and sends /api/* here. Set MONGODB_URI (and SECRET_KEY) in Vercel > Environment Variables.
 
 - Serves the React frontend from ./static
 - Stores all inventory data in ./data/data.json (created from ./data/demo_data.json on first run)
@@ -48,7 +51,32 @@ USERS_FILE = os.path.join(DATA_DIR, "users.json")
 UPLOAD_DIR = os.path.join(DATA_DIR, "uploads")
 UPLOAD_TYPES = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
                 ".webp": "image/webp", ".gif": "image/gif"}
-MAX_UPLOAD = 10 * 1024 * 1024  # 10 MB per invoice file
+MAX_UPLOAD = 10 * 1024 * 1024  # 10 MB per invoice file (3 MB on Vercel, its request limit is 4.5 MB)
+
+
+def load_env_file(path):
+    """Read KEY=value lines from .env into the environment (real environment variables win)."""
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8-sig") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k, v = k.strip(), v.strip()
+            if k.startswith("export "):
+                k = k[7:].strip()
+            if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"":
+                v = v[1:-1]
+            if k and k not in os.environ:
+                os.environ[k] = v
+
+
+load_env_file(os.path.join(BASE, ".env"))
+ON_VERCEL = bool(os.environ.get("VERCEL"))
+if ON_VERCEL:
+    MAX_UPLOAD = 3 * 1024 * 1024
 MAX_BULK = 500
 DEFAULT_USERS = [("admin", "Administrator", "admin", "admin123"), ("staff", "Staff", "staff", "adv123")]
 
@@ -77,9 +105,12 @@ MONGO_URI_FILE = os.path.join(BASE, "mongodb_uri.txt")
 
 def _mongo_uri():
     uri = os.environ.get("MONGODB_URI", "").strip()
-    if not uri and os.path.isfile(MONGO_URI_FILE):
+    if not uri and os.path.isfile(MONGO_URI_FILE):  # older versions used mongodb_uri.txt
         with open(MONGO_URI_FILE, encoding="utf-8") as f:
             uri = next((ln.strip() for ln in f if ln.strip() and not ln.strip().startswith("#")), "")
+    if "<" in uri or "xxxxx" in uri:  # still the example from .env
+        print("MONGODB_URI in .env still has the example value; using local files until you paste your real one.")
+        uri = ""
     return uri
 
 
@@ -278,9 +309,12 @@ _SECRET = {}
 
 
 def secret_key():
-    """Signs login cookies (key generated once and kept in data/secret.key)."""
+    """Signs login cookies: SECRET_KEY from .env / the environment, else generated once and stored."""
     if "k" not in _SECRET:
-        k = store_get("secret")
+        k = os.environ.get("SECRET_KEY", "").strip()
+        if k.startswith("change-me"):  # the example value from .env
+            k = ""
+        k = k or store_get("secret")
         if not k:
             k = secrets.token_hex(32)
             store_put("secret", k)
@@ -1541,6 +1575,10 @@ MIME = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", 
 
 
 class Handler(BaseHTTPRequestHandler):
+    def secure_flag(self):
+        # on https (Vercel) the login cookie is marked Secure
+        return "; Secure" if self.headers.get("X-Forwarded-Proto", "").lower() == "https" else ""
+
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.command, self.path))
 
@@ -1585,7 +1623,7 @@ class Handler(BaseHTTPRequestHandler):
                             raise ApiError("Wrong username or password", 401)
                         token = make_token(u)
                         return self.send(200, {"ok": True, "user": public_user(u)}, extra={
-                            "Set-Cookie": "ad_session=%s; Path=/; HttpOnly; SameSite=Strict" % token})
+                            "Set-Cookie": "ad_session=%s; Path=/; HttpOnly; SameSite=Strict%s" % (token, self.secure_flag())})
                     token = self.cookie("ad_session")
                     if parts == ["logout"] and method == "POST":
                         return self.send(200, {"ok": True}, extra={"Set-Cookie": "ad_session=; Path=/; Max-Age=0; SameSite=Strict"})
@@ -1625,6 +1663,9 @@ class Handler(BaseHTTPRequestHandler):
             except OSError as e:
                 traceback.print_exc()
                 msg = ("The server could not save to its data folder (%s): %s" % (DATA_DIR, e.strerror or e))
+                if ON_VERCEL and not USE_MONGO:
+                    msg = ("Vercel cannot save files. Add MONGODB_URI in Vercel > Settings > Environment Variables, "
+                           "then redeploy.")
                 return self.send(500, {"ok": False, "error": msg})
             except MongoProblem as e:
                 return self.send(500, {"ok": False, "error": str(e)})
@@ -1632,7 +1673,8 @@ class Handler(BaseHTTPRequestHandler):
                 if type(e).__module__.split(".")[0] in ("pymongo", "gridfs", "bson"):
                     traceback.print_exc()
                     return self.send(500, {"ok": False, "error": "MongoDB Atlas problem: %s. Check the connection string and "
-                                           "password in mongodb_uri.txt and that your IP is allowed under Network Access." %
+                                           "password in MONGODB_URI (.env or Vercel settings) and that Atlas Network Access allows this computer "
+                                           "(0.0.0.0/0 for Vercel)." %
                                            str(e).split(",")[0][:300]})
                 traceback.print_exc()
                 return self.send(500, {"ok": False, "error": "Server error: %s: %s" % (type(e).__name__, e)})
@@ -1658,6 +1700,41 @@ class Handler(BaseHTTPRequestHandler):
         self.route("DELETE")
 
 
+def app(environ, start_response):
+    """WSGI entry point (Vercel imports this through api/index.py). Runs the same Handler without a socket."""
+    from email.message import Message
+    from http import HTTPStatus
+    h = Handler.__new__(Handler)
+    method = environ.get("REQUEST_METHOD", "GET").upper()
+    h.command = method
+    h.path = (environ.get("PATH_INFO") or "/") + ("?" + environ["QUERY_STRING"] if environ.get("QUERY_STRING") else "")
+    hdr = Message()
+    for k, v in environ.items():
+        if k.startswith("HTTP_"):
+            hdr[k[5:].replace("_", "-").title()] = v
+    for k in ("CONTENT_TYPE", "CONTENT_LENGTH"):
+        if environ.get(k):
+            hdr[k.replace("_", "-").title()] = environ[k]
+    h.headers = hdr
+    h.rfile = environ["wsgi.input"]
+    out = {}
+
+    def send(code, data, ctype="application/json; charset=utf-8", extra=None):
+        raw = data if isinstance(data, bytes) else (json.dumps(data, ensure_ascii=False) if not isinstance(data, str) else data).encode("utf-8")
+        headers = [("Content-Type", ctype), ("Content-Length", str(len(raw))), ("Cache-Control", "no-store")]
+        headers += list((extra or {}).items())
+        out.update(code=code, headers=headers, raw=raw)
+
+    h.send = send
+    if method in ("GET", "POST", "PUT", "DELETE"):
+        h.route(method)
+    else:
+        send(405, {"error": "Method not allowed"})
+    code = out.get("code", 500)
+    start_response("%d %s" % (code, HTTPStatus(code).phrase), out.get("headers", []))
+    return [out.get("raw", b"")]
+
+
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 8000
     if USE_MONGO:
@@ -1671,7 +1748,7 @@ def main():
         sys.exit(str(e))
     except Exception as e:
         if USE_MONGO and type(e).__module__.split(".")[0] in ("pymongo", "gridfs", "bson"):
-            sys.exit("Cannot connect to MongoDB Atlas: %s\nCheck mongodb_uri.txt (user, password) and Atlas > Network Access." % e)
+            sys.exit("Cannot connect to MongoDB Atlas: %s\nCheck MONGODB_URI in .env (user, password) and Atlas > Network Access." % e)
         raise
     print("Data is stored in: " + (STORAGE_NAME + " (database '%s')" % mongo().name if USE_MONGO else os.path.abspath(DATA_DIR)))
     if USE_MONGO and moved:
